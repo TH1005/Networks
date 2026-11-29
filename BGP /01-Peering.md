@@ -1,14 +1,16 @@
 
-# 🌐 1. BGP 세션 구성 및 통신 테스트
+# BGP 세션 구성 및 통신 테스트
+
+
+## 1. 테스트 구성도 
 <img width="1453" height="815" alt="image" src="https://github.com/user-attachments/assets/049e60ca-915c-455e-a0a7-6edca61c093e" />
 
-> **목표** : AS65001의 루프백 IP를 1번 또는 2번 경로를 통해 인접 AS에 광고하고, AS65002 라우터의 루프백과 통신을 시도한다.
+> `AS65001`의 루프백 IP를 1번 또는 2번 경로를 통해 인접 AS에 광고하고, `AS65002` 라우터의 루프백과 통신을 시도한다.
 
 <br>
 
----
 
-## ⚙️ 2. 장비별 설정
+## 2. 장비별 설정
 
 ### B/B_1 config (AS65001)
 
@@ -166,7 +168,7 @@ router bgp 65004
    network 10.255.0.4/32
 ```
 
-### 📝 설정 요약
+### 설정 요약
 
 1. 각 피어는 **독립된 AS**를 생성.
 2. 물리적으로 연결된 인접 AS의 **인터페이스 IP**와 **AS 번호**를 `neighbor`로 등록.
@@ -174,11 +176,10 @@ router bgp 65004
 
 <br>
 
----
 
-## 📊 3. 설정 후 상태 확인
+## 3. 설정 후 상태 확인
 
-### ⚙️ BGP 세션 (show ip bgp summary)
+###  BGP 세션 (show ip bgp summary)
 ```java
 BB-1# show ip bgp summary 
 BGP summary information for VRF default, address family IPv4 Unicast
@@ -213,9 +214,8 @@ Neighbor        V    AS MsgRcvd MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
 
 <br>
 
----
 
-## 📊  4. 라우팅 테이블 확인
+## 4. 라우팅 테이블 확인
 ```java
 BB-1# show ip route 10.255.0.2 
 IP Route Table for VRF "default"
@@ -239,7 +239,7 @@ IP Route Table for VRF "default"
 10.255.0.1/32, ubest/mbest: 1/0
     *via 10.0.21.1, [20/0], 00:04:16, bgp-65002, external, tag 65003
 ```
-### ✅ 라우팅 테이블 항목 해석
+### 라우팅 테이블 항목 해석
 | 항목 | 설명 |
 |------|------|
 | `10.255.0.1/32` | 목적지 네트워크 주소 |
@@ -253,9 +253,8 @@ IP Route Table for VRF "default"
  
 <br>
 
----
 
-## 📌 5. Best Path 선정
+## 5. Best Path 선정
   
 AS65001과 AS65002 모두 서로의 루프백으로 가는 경로를 **AS65003 방향**으로 잡고 있다.
 BGP는 별도 정책이 없을 때 **AS-Path가 짧은 경로**를 우선 선택한다. AS-Path 길이까지 같다면 아래 순서로 Best Path를 결정한다.
@@ -268,7 +267,7 @@ BGP는 별도 정책이 없을 때 **AS-Path가 짧은 경로**를 우선 선택
 
 > 현재 구성에는 별도의 Metric 값이나 IGP가 없으므로, **세션을 먼저 맺은(가장 오래된) 경로**가 Best Path로 선정된다.
 
-### 🔎 Best Path 확인 (show ip bgp)
+### Best Path 확인 (show ip bgp)
 ```java
 BB-1# show ip bgp 10.255.0.2
 BGP routing table information for VRF default, address family IPv4 Unicast
@@ -321,10 +320,8 @@ ed nexthop
 
 <br>
 
----
 
-
-## 🔍 6. 통신 테스트 (traceroute)
+##  6. 통신 테스트 (traceroute)
 ```java
 BB-1# trace 10.255.0.2 source 10.255.0.1
 traceroute to 10.255.0.2 (10.255.0.2) from 10.255.0.1 (10.255.0.1), 30 hops max, 40 byte packets
@@ -335,13 +332,12 @@ B/B_1에서 traceroute로 AS65002의 루프백과 통신을 시도하면 라우�
 
 <br>
 
----
 
-## 🔄 7. 백업 경로 테스트
+##  7. 백업 경로 테스트
 BGP는 Best Path가 다운되면 **보유하고 있던 백업 경로를 즉시 Best Path로 승격**하고 라우팅 테이블을 수정한다.
 이 승격은 여러 출구 중 하나를 선택한 것이므로 **외부 AS 라우터에 별도로 광고하지 않는다.**
 
-### 🛠️ AS65003 방향 링크 단절 후 Best Path
+### AS65003 방향 링크 단절 후 Best Path
 
 ```
 BB-1# show ip bgp 10.255.0.2
@@ -360,7 +356,7 @@ te, is in HW
   Path-id 1 not advertised to any peer
 ```
 
-### 🔍 단절 후 traceroute
+### 단절 후 traceroute
 
 ```java
 BB-1# traceroute 10.255.0.2 source 10.255.0.1
@@ -374,14 +370,14 @@ traceroute to 10.255.0.2 (10.255.0.2), 30 hops max, 40 byte packets
 
 <br>
 
-### 🔍 BGP Update 패킷 분석
+### BGP Update 패킷 분석
 
 <img width="810" height="595" alt="image" src="https://github.com/user-attachments/assets/50bf7407-1c9c-4920-97b9-9bb95f0ded43" />
 
 - ROUTER_1은 B/B_1과의 세션이 끊겼으므로 `10.255.0.1 via 10.0.11.1` 라우팅을 **삭제**한다.
 - 라우팅 테이블이 바뀌었으므로, B/B_2에게 "10.255.0.1로 가기 위해 AS65003을 경유하는 경로를 **철회**하라"는 Update 패킷을 보낸다.
 
----
+<br>
 
 <img width="799" height="686" alt="image" src="https://github.com/user-attachments/assets/a8f4b8c6-ebd6-4d87-962f-4fc0acda517c" />
 
