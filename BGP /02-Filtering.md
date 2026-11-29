@@ -383,7 +383,7 @@ Codes: C - connected, S - static, K - kernel,
 
 <br>
 
-## 🔍 6. 통신 테스트 (traceroute)
+## 6. 통신 테스트 (traceroute)
 ```java
 ROUTER-1#traceroute 10.255.0.1 source 10.255.0.3
 traceroute to 10.255.0.1 (10.255.0.1), 30 hops max, 60 byte packets
