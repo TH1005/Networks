@@ -44,13 +44,15 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 <br>
 
 ## 1. 테스트 구성도
+<img width="688" height="404" alt="image" src="https://github.com/user-attachments/assets/37aa29b1-cc2f-4ec1-a493-507a33a82a8e" />
+
 <img width="1100" height="687" alt="image" src="https://github.com/user-attachments/assets/680d6b3e-737a-43e0-aca3-d7ea212ce66e" />
 
 
 
 - `Edge Router` : `R1`과 `R2`가 `ISP`와 통신하기 위해서 거쳐야 하는 엣지 라우터이다. `10.1.0.0/30`과 ``10.2.0.0/30``을 광고한다.
 - `R1`, 'R2' : `ISP`와 통신하기 위한 라우터이며, AS65001로 엣지 라우터와 iBGP 피어링을 맺고 있다.
-- `ISP` : 엣지 라우터 넘어 `R1`과 `R2`와 통신할 회선이며 8.8.8.8로 가는 경로가 3개 1.1.1.1로 가는 경로가 2개이다. **LocalPref**를 테스트하기 위한 다중 경로 구성이다.
+- `ISP` : 엣지 라우터 넘어 `R1`과 `R2`와 통신할 회선이며 `8.8.8.8`로 가는 경로가 3개 `1.1.1.1`로 가는 경로가 2개이다. **LocalPref**를 테스트하기 위한 다중 경로 구성이다.
 - 사용 장비 : CISCO vNXOS(R1, R2), Arista vEOS(ISP, R1, R2)
 
 
@@ -59,7 +61,7 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 ## 2. 테스트 시나리오
 
 > 1. **LocalPref**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.
-> 2. 8.8.8.8은 ISP1, 1.1.1.1은 ISP2가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.
+> 2. `8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.
 
 
 <br>
@@ -69,6 +71,10 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 ## 3.1 테스트 1 (**LocalPref**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.)
 ### Edge_Router Config (AS65001)
 ```java
+route-map MAP_LocalPref permit 10
+  set local-preference 200
+!
+
 interface Ethernet1/1
   no switchport
   ip address 10.1.0.1/30
@@ -113,225 +119,314 @@ router bgp 65001
 
 ---
 
-### ISP1 Config (AS65001)
-```java
-ip route 20.20.20.1/32 10.0.200.2
-ip route 30.30.30.1/32 10.0.200.2
-
-route-map MAP_MED_200 permit 10
-  set metric 200 
-
-interface Ethernet1/1
-  no switchport
-  ip address 10.0.200.1/30
-  no shutdown
-
-interface Ethernet1/2
-  no switchport
-  ip address 10.0.20.1/30
-  no shutdown
-
-router bgp 65001
-  router-id 10.255.0.2
-  address-family ipv4 unicast
-    network 20.20.20.1/32
-    network 30.30.30.1/32
-  neighbor 10.0.20.2
-    remote-as 65002
-    address-family ipv4 unicast
-      route-map MAP_MED_200 out
-```
-
----
-
-### R3 Config 
+### ISP1 Config (AS65002)
 ```java
 interface Ethernet1
    no switchport
-   ip address 10.0.100.2/30
+   ip address 20.1.0.2/30
 !
-interface Ethernet2
-   no switchport
-   ip address 10.0.200.2/30
-
 interface Loopback0
-   ip address 20.20.20.1/32
+   ip address 10.255.0.2/32
 !
 interface Loopback1
-   ip address 30.30.30.1/32
+   ip address 8.8.8.8/32
+!
+interface Loopback2
+   ip address 1.1.1.1/32
 
-ip route 0.0.0.0/0 10.0.100.1
-ip route 0.0.0.0/0 10.0.200.1
+ip routing
+!
+router bgp 65002
+   router-id 10.255.0.2
+   neighbor 20.1.0.1 remote-as 65001
+   network 1.1.1.1/32
+   network 8.8.8.8/32
 ```
 
 ---
 
-### ISP Config (AS65002)
+### ISP2 Config (AS65003)
 ```java
 interface Ethernet1
    no switchport
-   ip address 10.0.10.2/30
+   ip address 20.2.0.2/30
 !
-interface Ethernet2
-   no switchport
-   ip address 10.0.20.2/30
+interface Loopback0
+   ip address 10.255.0.3/32
 !
-router bgp 65002
+interface Loopback1
+   ip address 8.8.8.8/32
+!
+interface Loopback2
+   ip address 1.1.1.1/32
+!
+router bgp 65003
    router-id 10.255.0.3
-   neighbor 10.0.10.1 remote-as 65001
-   neighbor 10.0.20.1 remote-as 65001
+   neighbor 20.2.0.1 remote-as 65001
+   network 1.1.1.1/32
+   network 8.8.8.8/32
+!
+```
+
+---
+
+### ISP3 Config (AS65004)
+```java
+interface Ethernet1
+   no switchport
+   ip address 20.3.0.2/30
+!
+interface Loopback0
+   ip address 10.255.0.4/32
+!
+interface Loopback1
+   ip address 8.8.8.8/32
+!
+interface Loopback2
+   ip address 9.9.9.9/32
+!
+router bgp 65004
+   router-id 10.255.0.4
+   neighbor 20.3.0.1 remote-as 65001
+   network 8.8.8.8/32
+   network 9.9.9.9/32
+!
 ```
 
 ### 설정 요약 
-`AS65001`인 **R1**과 **R2**에서 **ISP**에게 `20.20.20.1/32`과 `30.30.30.1/32`을 광고할 때 **MED**를 각각 **100**과 **200**으로 설정하여 **best path**를 **100**의 값을 가지는 **R1**이 **best path**로 선정될 수 있도록 하였다.
+`AS65001`인 `Edge_Router`는 각 `ISP`와 eBGP 피어링을 맺고 있다. 각 **ISP1, ISP2**는 `8.8.8.8`과 `1.1.1.1`을 `ISP3`은 `8.8.8.8`과 `9.9.9.9`를 `Edge_Router`에게 광고하고 있고, 여기서 `Edge_Router`에 router-map으로 LocalPref를 설정하여 `8.8.8.8`과 `1.1.1.1`로 통신할 때 `ISP1`회선을 사용할 수 있도록 설정하였다.
 
 <br>
 
 ## best path 확인
 ```java
-ISP#show  ip bgp 20.20.20.1
-BGP routing table information for VRF default
-Router identifier 10.255.0.3, local AS number 65002
-BGP routing table entry for 20.20.20.1/32
- Paths: 2 available
-  65001
-    10.0.10.1 from 10.0.10.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, IGP metric 1, weight 0, received 19:37:54 ago, valid, external, best
-      Rx SAFI: Unicast
-  65001
-    10.0.20.1 from 10.0.20.1 (10.255.0.2)
-      Origin IGP, metric 200, localpref 100, IGP metric 1, weight 0, received 19:37:52 ago, valid, external
-      Rx SAFI: Unicast
+Edge-Router# show ip bgp 8.8.8.8
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 8.8.8.8/32, version 163
+Paths: (3 available, best #3)
+Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
+te, is in HW
+
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65004 , path sourced external to AS
+    20.3.0.2 (metric 0) from 20.3.0.2 (10.255.0.4)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path type: external, path is valid, not best reason: newer EBGP path, no label
+ed nexthop
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65002 , path sourced external to AS
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
+      Origin IGP, MED not set, localpref 200, weight 0
+
+  Path-id 1 advertised to peers:
+    20.2.0.2           20.3.0.2    
 
 ------------------------------------------------------------------------------------------------------------------------------
 
-ISP#show ip bgp 30.30.30.1
-BGP routing table information for VRF default
-Router identifier 10.255.0.3, local AS number 65002
-BGP routing table entry for 30.30.30.1/32
- Paths: 2 available
-  65001
-    10.0.10.1 from 10.0.10.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, IGP metric 1, weight 0, received 00:00:30 ago, valid, external, best
-      Rx SAFI: Unicast
-  65001
-    10.0.20.1 from 10.0.20.1 (10.255.0.2)
-      Origin IGP, metric 200, localpref 100, IGP metric 1, weight 0, received 00:00:12 ago, valid, external
-      Rx SAFI: Unicast
+Edge-Router# show ip bgp 1.1.1.1
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 1.1.1.1/32, version 162
+Paths: (2 available, best #2)
+Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
+te, is in HW
+
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65002 , path sourced external to AS
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
+      Origin IGP, MED not set, localpref 200, weight 0
+
+  Path-id 1 advertised to peers:
+    20.2.0.2           20.3.0.2  
 ```
-`ISP`에서 `20.20.20.1/32`와 `30.30.30.1/32`의 `best path`는 `10.0.10.1`로 선정되었다. 두 경로는 `weight(0)`, `localpref(100)`, `AS-PATH(65001)`, `Origin(IGP)`이 모두 동일하고 같은 `AS65001`에서 수신되었으므로 **MED** 비교 조건이 충족된다. 따라서 Metric이 더 낮은 100인 10.0.10.1 경로가 best path로 선정되었다.
+
+`Edge_Router`에서 `1.1.1.1`와 `8.8.8.8`의 `best path`는 `20.1.0.2(ISP1)`로 선정되었다. 두 경로는 `weight(0)`, `AS-PATH(65003과 65002)`, `Origin(IGP)`이 모두 동일하나  localpref 값이 200과 100으로 설정되어있기 때문에 이 두 값을 비교하여 localpref가 더 높은 `20.1.0.2(ISP1)`이 **best path**로 선정되었다.
 
 <br>
 
-## 3.2 테스트 2 (`AS65001`이 광고하는 네트워크 2개(20.1.0.0/30, 30.1.0.0/30)가 서로 다른 회선을 **best path**로 잡도록 prefix별 MED를 설정.)
-### R1 Config (AS65001)
+## 3.2 테스트 2 (`8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.)
+
+### Edge_Router Config (AS65001)
 ```java
-ip route 20.20.20.1/32 10.0.100.2
-ip route 30.30.30.1/32 10.0.100.2
-
-route-map MAP_MED permit 10
-  match ip address prefix-list Pre_20.20.20.1 
-  set metric 100 
-route-map MAP_MED permit 20
-  match ip address prefix-list Pre_30.30.30.1 
-  set metric 200 
-
+ip prefix-list Pre_1.1.1.1 seq 5 permit 1.1.1.1/32 
+ip prefix-list Pre_8.8.8.8 seq 5 permit 8.8.8.8/32
+!
+route-map MAP_Pref_1.1.1.1 permit 10
+  match ip address prefix-list Pre_1.1.1.1 
+  set local-preference 200
+route-map MAP_Pref_1.1.1.1 permit 20
+route-map MAP_Pref_8.8.8.8 permit 10
+  match ip address prefix-list Pre_8.8.8.8 
+  set local-preference 200
+route-map MAP_Pref_8.8.8.8 permit 20
+!
 interface Ethernet1/1
   no switchport
-  ip address 10.0.100.1/30
+  ip address 10.1.0.1/30
   no shutdown
 
 interface Ethernet1/2
   no switchport
-  ip address 10.0.10.1/30
+  ip address 10.2.0.1/30
+  no shutdown
+
+interface Ethernet1/3
+  no switchport
+  ip address 20.1.0.1/30
+  no shutdown
+
+interface Ethernet1/4
+  no switchport
+  ip address 20.2.0.1/30
+  no shutdown
+
+interface Ethernet1/5
+  no switchport
+  ip address 20.3.0.1/30
   no shutdown
 
 router bgp 65001
   router-id 10.255.0.1
-  timers bgp 5 15
   address-family ipv4 unicast
-    network 20.20.20.1/32
-    network 30.30.30.1/32
-  neighbor 10.0.10.2
+    network 10.1.0.0/30
+    network 10.2.0.0/30
+  neighbor 10.1.0.2
+    remote-as 65001
+    address-family ipv4 unicast
+  neighbor 10.2.0.2
+    remote-as 65001
+    address-family ipv4 unicast
+  neighbor 20.1.0.2
     remote-as 65002
     address-family ipv4 unicast
-      route-map MAP_MED out
+      route-map MAP_Pref_8.8.8.8 in
+  neighbor 20.2.0.2
+    remote-as 65003
+    address-family ipv4 unicast
+      route-map MAP_Pref_1.1.1.1 in
+  neighbor 20.3.0.2
+    remote-as 65004
+    address-family ipv4 unicast
+```
+
+---
+
+### R1 Config (AS65001)
+```java
+interface Loopback0
+ ip address 100.100.100.100 255.255.255.255
+!
+interface GigabitEthernet0/0
+ ip address 10.1.0.2 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+!
+router bgp 65001
+ bgp router-id 100.100.100.100
+ bgp log-neighbor-changes
+ neighbor 10.1.0.1 remote-as 65001
 ```
 
 ---
 
 ### R2 Config (AS65001)
 ```java
-ip route 20.20.20.1/32 10.0.200.2
-ip route 30.30.30.1/32 10.0.200.2
-
-route-map MAP_MED permit 10
-  match ip address prefix-list Pre_20.20.20.1 
-  set metric 200 
-route-map MAP_MED permit 20
-  match ip address prefix-list Pre_30.30.30.1 
-  set metric 100 
-
-interface Ethernet1/1
-  no switchport
-  ip address 10.0.200.1/30
-  no shutdown
-
-interface Ethernet1/2
-  no switchport
-  ip address 10.0.20.1/30
-  no shutdown
-
+interface Loopback0
+ ip address 200.200.200.200 255.255.255.255
+!
+interface GigabitEthernet0/0
+ ip address 10.2.0.2 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+!
 router bgp 65001
-  router-id 10.255.0.2
-  timers bgp 5 15
-  address-family ipv4 unicast
-    network 20.20.20.1/32
-    network 30.30.30.1/32
-  neighbor 10.0.20.2
-    remote-as 65002
-    address-family ipv4 unicast
-      route-map MAP_MED out
+ bgp router-id 200.200.200.200
+ bgp log-neighbor-changes
+ neighbor 10.2.0.1 remote-as 65001
 ```
 
+---
+
+**ISP 설정은 테스트 3.1과 동일함**
+
+
 ### 설정 요약
-`AS65001`의 `R1`과 `R2`에 광고할 `R3`의 ip 대역인 `20.20.20.1/32`, `30.30.30.1/32`에 대한 `prefix-list`생성하였고 `MAP_MED`라는 `route-map`에 매칭을 시켰다. `R1`은 `20.20.20.1/32`에 **100**을 `30.30.30.1/32`에 **200**을 설정하고 `R2`는 그 반대로 하여 `30.30.30.1/32`는 `R2`를 **best path**로 잡을 수 있도록 설정하였다.
+`Edge_Router`에서 `8.8.8.8`과 `1.1.1.1`을 매칭하는 prefix-list와, 매칭 시 localpref를 200으로 설정하는 route-map(나머지 경로는 permit)을 생성하였다. `8.8.8.8`은 `ISP1`이, `1.1.1.1`은 `ISP2`가 **best path**가 되도록 각 `ISP` neighbor의 inbound에 해당 prefix만 매칭하는 route-map을 적용하였다. 설정된 localpref가 내부 라우터(R1, R2)로 전달되도록 iBGP 피어링을 구성하였다.
 
 <br>
 
 ## best path 확인
 ```java
-ISP#show ip bgp 20.20.20.1
-BGP routing table information for VRF default
-Router identifier 10.255.0.3, local AS number 65002
-BGP routing table entry for 20.20.20.1/32
- Paths: 2 available
-  65001
-    10.0.10.1 from 10.0.10.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, IGP metric 1, weight 0, received 00:37:32 ago, valid, external, best
-      Rx SAFI: Unicast
-  65001
-    10.0.20.1 from 10.0.20.1 (10.255.0.2)
-      Origin IGP, metric 200, localpref 100, IGP metric 1, weight 0, received 01:19:11 ago, valid, external
-      Rx SAFI: Unicast
+Edge-Router# show ip bgp 8.8.8.8
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 8.8.8.8/32, version 173
+Paths: (3 available, best #2)
+Flags: (0x08001a) (high32 00000000) on xmit-list, is in urib, is best urib route
+, is in HW
+
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65004 , path sourced external to AS
+    20.3.0.2 (metric 0) from 20.3.0.2 (10.255.0.4)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65002 , path sourced external to AS
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
+      Origin IGP, MED not set, localpref 200, weight 0
+
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path-id 1 advertised to peers:
+    10.1.0.2           10.2.0.2           20.2.0.2           20.3.0.2      
 
 ------------------------------------------------------------------------------------------------------------------------------
 
-ISP#show ip bgp 30.30.30.1
-BGP routing table information for VRF default
-Router identifier 10.255.0.3, local AS number 65002
-BGP routing table entry for 30.30.30.1/32
- Paths: 2 available
-  65001
-    10.0.20.1 from 10.0.20.1 (10.255.0.2)
-      Origin IGP, metric 100, localpref 100, IGP metric 1, weight 0, received 01:19:22 ago, valid, external, best
-      Rx SAFI: Unicast
-  65001
-    10.0.10.1 from 10.0.10.1 (10.255.0.1)
-      Origin IGP, metric 200, localpref 100, IGP metric 1, weight 0, received 00:39:03 ago, valid, external
-      Rx SAFI: Unicast
+Edge-Router# show ip bgp 1.1.1.1
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 1.1.1.1/32, version 174
+Paths: (2 available, best #1)
+Flags: (0x08001a) (high32 00000000) on xmit-list, is in urib, is best urib route
+, is in HW
+
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
+      Origin IGP, MED not set, localpref 200, weight 0
+
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65002 , path sourced external to AS
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path-id 1 advertised to peers:
+    10.1.0.2           10.2.0.2           20.1.0.2           20.3.0.2    
 ```
-`ISP`에서 `20.20.20.1/32`는 R1(10.0.10.1)을, `30.30.30.1/32`는 R2(10.0.20.1)을 `best path`로 선정된 것을 확인할 수 있다. 두 경로는 `weight(0)`, `localpref(100)`, `AS-PATH(65001)`, `Origin(IGP)`이 동일하기 때문에 **MED** 값으로 **best path**를 선정한다.
+
+`Edge_Router`에서 확인 결과 `8.8.8.8`과 `1.1.1.1`에 대한 **best path**가 `8.8.8.8`은 `20.1.0.2(ISP1)`이 `1.1.1.1`은 `20.2.0.2(ISP2)`가 각각 localpref 200으로 **best path**로 선정된 것을 확인할 수 있다. 
+
 
 
 <br>
