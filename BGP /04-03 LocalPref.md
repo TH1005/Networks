@@ -59,47 +59,61 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 ## 2. 테스트 시나리오
 
 > 1. **LocalPref**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.
-> 2. 8.8.8.8은 ISP1, 1.1.1.1은 ISP2가 best path가 될 수 있도록 ip prefix를 route-map에 적용.
-> 3. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.
+> 2. 8.8.8.8은 ISP1, 1.1.1.1은 ISP2가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.
 
 
 <br>
 
 ## 3. 테스트
 
-## 3.1 테스트 1 (`MED`로 `AS65001`를 주 회선으로 정하고, **ISP**가 **R1** 방향을 **best path**로 선택하는지 확인)
-### R1 Config (AS65001)
+## 3.1 테스트 1 (**LocalPref**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.)
+### Edge_Router Config (AS65001)
 ```java
-ip route 20.20.20.1/32 10.0.100.2
-ip route 30.30.30.1/32 10.0.100.2
-
-route-map MAP_MED_100 permit 10
-  set metric 100 
-
 interface Ethernet1/1
   no switchport
-  ip address 10.0.100.1/30
+  ip address 10.1.0.1/30
   no shutdown
 
 interface Ethernet1/2
   no switchport
-  ip address 10.0.10.1/30
+  ip address 10.2.0.1/30
+  no shutdown
+
+interface Ethernet1/3
+  no switchport
+  ip address 20.1.0.1/30
+  no shutdown
+
+interface Ethernet1/4
+  no switchport
+  ip address 20.2.0.1/30
+  no shutdown
+
+interface Ethernet1/5
+  no switchport
+  ip address 20.3.0.1/30
   no shutdown
 
 router bgp 65001
   router-id 10.255.0.1
   address-family ipv4 unicast
-    network 20.20.20.1/32
-    network 30.30.30.1/32
-  neighbor 10.0.10.2
+    network 10.1.0.0/30
+    network 10.2.0.0/30
+  neighbor 20.1.0.2
     remote-as 65002
     address-family ipv4 unicast
-      route-map MAP_MED_100 out
+      route-map MAP_LocalPref in
+  neighbor 20.2.0.2
+    remote-as 65003
+    address-family ipv4 unicast
+  neighbor 20.3.0.2
+    remote-as 65004
+    address-family ipv4 unicast
 ```
 
 ---
 
-### R2 Config (AS65001)
+### ISP1 Config (AS65001)
 ```java
 ip route 20.20.20.1/32 10.0.200.2
 ip route 30.30.30.1/32 10.0.200.2
