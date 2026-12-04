@@ -46,9 +46,6 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 ## 1. 테스트 구성도
 <img width="688" height="404" alt="image" src="https://github.com/user-attachments/assets/37aa29b1-cc2f-4ec1-a493-507a33a82a8e" />
 
-<img width="1100" height="687" alt="image" src="https://github.com/user-attachments/assets/680d6b3e-737a-43e0-aca3-d7ea212ce66e" />
-
-
 
 - `Edge Router` : `R1`과 `R2`가 `ISP`와 통신하기 위해서 거쳐야 하는 엣지 라우터이다. `10.1.0.0/30`과 ``10.2.0.0/30``을 광고한다.
 - `R1`, 'R2' : `ISP`와 통신하기 위한 라우터이며, AS65001로 엣지 라우터와 iBGP 피어링을 맺고 있다.
@@ -259,6 +256,12 @@ led nexthop
 
 ## 3.2 테스트 2 (`8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.)
 
+<img width="1100" height="687" alt="image" src="https://github.com/user-attachments/assets/680d6b3e-737a-43e0-aca3-d7ea212ce66e" />
+
+`ISP1`, `ISP2`는 모두 `8.8.8.8`과 `1.1.1.1`을 광고한다. 여기서 route-map 설정을 통해 `Edge_Router`에서 `8.8.8.8`은 `ISP1`로 `1.1.1.1`은 `ISP2`를 next-hop으로 하는 경로가 best path로 선정되도록 localpref를 설정할 것이다.
+
+<br>
+
 ### Edge_Router Config (AS65001)
 ```java
 ip prefix-list Pre_1.1.1.1 seq 5 permit 1.1.1.1/32 
@@ -427,43 +430,74 @@ led nexthop
 
 `Edge_Router`에서 확인 결과 `8.8.8.8`과 `1.1.1.1`에 대한 **best path**가 `8.8.8.8`은 `20.1.0.2(ISP1)`이 `1.1.1.1`은 `20.2.0.2(ISP2)`가 각각 localpref 200으로 **best path**로 선정된 것을 확인할 수 있다. 
 
-
-
 <br>
 
-## 패킷 캡쳐
-
-<img width="914" height="682" alt="image" src="https://github.com/user-attachments/assets/5ebefd5c-ae51-4de9-9b37-91f70cb93910" />
-<img width="899" height="683" alt="image" src="https://github.com/user-attachments/assets/2839da97-a639-4e1b-b1df-8768a87bd7cc" />
-
-
-`ISP`가 `R1`과 `R2`에게 받은 업데이트 메세지를 보면 `Path attribute`에 MED위에 모든 속성은 동일한 값을 가지고 있으며, `Path Attribute - MULTI_EXIT_DISC` 값만 정책을 적용한대로 속성값이 적용되어 업데이트 메세지를 보낸것을 확인할 수 있다. 이 패킷을 수신한 `ISP`는 **MED** 값에 따라 라우팅 테이블을 구성한다.
-
-<br>
-
-## 라우팅 테이블 확인
+### R1과 R2의 Next-Hop 확인
 
 ```java
-ISP#show ip route bgp
-
-VRF: default
-Codes: C - connected, S - static, K - kernel, 
-       O - OSPF, IA - OSPF inter area, E1 - OSPF external type 1,
-       E2 - OSPF external type 2, N1 - OSPF NSSA external type 1,
-       N2 - OSPF NSSA external type2, B - Other BGP Routes,
-       B I - iBGP, B E - eBGP, R - RIP, I L1 - IS-IS level 1,
-       I L2 - IS-IS level 2, O3 - OSPFv3, A B - BGP Aggregate,
-       A O - OSPF Summary, NG - Nexthop Group Static Route,
-       V - VXLAN Control Service, M - Martian,
-       DH - DHCP client installed default route,
-       DP - Dynamic Policy Route, L - VRF Leaked,
-       G  - gRIBI, RC - Route Cache Route
-
- B E      20.20.20.1/32 [200/100] via 10.0.10.1, Ethernet1
- B E      30.30.30.1/32 [200/100] via 10.0.20.1, Ethernet2
+R1>show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 35
+Paths: (1 available, no best path)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65002
+    20.1.0.2 (inaccessible) from 10.1.0.1 (10.255.0.1)
+      Origin IGP, localpref 200, valid, internal
+      rx pathid: 0, tx pathid: 0
+R1>show ip bgp 1.1.1.1
+BGP routing table entry for 1.1.1.1/32, version 34
+Paths: (1 available, no best path)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65003
+    20.2.0.2 (inaccessible) from 10.1.0.1 (10.255.0.1)
+      Origin IGP, localpref 200, valid, internal
+      rx pathid: 0, tx pathid: 0
+------------------------------------------------------------------------------------------------------------------------------
+R2#show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 35
+Paths: (1 available, no best path)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65002
+    20.1.0.2 (inaccessible) from 10.2.0.1 (10.255.0.1)
+      Origin IGP, localpref 200, valid, internal
+      rx pathid: 0, tx pathid: 0
+R2#show ip bgp 1.1.1.1
+BGP routing table entry for 1.1.1.1/32, version 34
+Paths: (1 available, no best path)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65003
+    20.2.0.2 (inaccessible) from 10.2.0.1 (10.255.0.1)
+      Origin IGP, localpref 200, valid, internal
+      rx pathid: 0, tx pathid: 0
 ```
 
-`ISP`의 라우팅 테이블을 보면  `[200/100]` 부분에서 200은 vEOS의 기본 AD 값이 설정되어있고, `R1(10.0.10.1)`, `R2(10.0.20.1)`에게 받은 `Metric` 값인 100이 목적지에 적용이 되어있는 것을 확인할 수 있다.
+`R1`과 `R2`에서 `show ip bgp`로 확인한 결과, `Edge_Router`와 동일하게 `8.8.8.8`은 `20.1.0.2(ISP1)`을, `1.1.1.1`은 20.2.0.2(ISP2)를 next-hop으로 하는 경로가 localpref 200으로 best path에 선정되었다. 이를 통해 `Edge_Router`에서 설정한 localpref가 iBGP를 통해 내부 라우터로 전달되며, 내부 라우터는 이 값을 기준으로 경로를 선택함을 확인할 수 있다.
+
+<br>
+
+### ISP2에 8.8.8.8에 대한 MED 값을 적용해보기
+
+localpref는 MED보다 우선 순위를 가지는 속성값이다. ISP2에서 8.8.8.8에 대한 MED값을 설정한 후 localpref를 설정하여 localpref가 med가 무시되고 localpref가 적용되는 것을 확인해볼것이다.
+
+
+### Edge_Router Config (변경 부분만)
+```java
+router bgp 65001
+  router-id 10.255.0.1
+  bestpath med missing-as-worst
+  bestpath always-compare-med
+
+  neighbor 20.1.0.2
+    remote-as 65002
+    address-family ipv4 unicast
+```
+
+기존 구성에서 MED 값으로 **best path**가 선정되는지 확인하기 위해 localpref를 설정한 route-map을 우선 삭제하였다.
+MED는 기본적으로 같은 AS에서 받은 경로끼리만 비교하지만, 현재는 `ISP`마다 AS 번호가 달라 그대로는 비교되지 않는다. 따라서 AS가 달라도 MED를 비교하도록 `bestpath always-compare-med`를 설정하였다.
+또한 MED가 없는(not set) 경로는 0으로 취급되어, MED 100을 설정한 경로보다 오히려 우선하게 된다(MED는 낮은 값이 우선). 이를 방지하기 위해 MED가 없는 경로를 가장 나쁜 값으로 취급하는 `bestpath med missing-as-worst`를 설정하였다.
 
 
 
