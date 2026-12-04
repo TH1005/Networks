@@ -482,6 +482,7 @@ Paths: (1 available, no best path)
 
 localpref는 MED보다 우선 순위를 가지는 속성값이다. ISP2에서 8.8.8.8에 대한 MED값을 설정한 후 localpref를 설정하여 localpref가 med가 무시되고 localpref가 적용되는 것을 확인해볼것이다.
 
+<br>
 
 ### Edge_Router Config (변경 부분만)
 ```java
