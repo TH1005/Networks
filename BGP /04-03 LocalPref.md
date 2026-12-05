@@ -570,16 +570,87 @@ Paths: (1 available, no best path)
 ```
 
 `Edge_Router`에서 `8.8.8.8`에 대한 경로를 확인한 결과, `20.2.0.2(ISP2)`가 MED 100으로 **best path**로 선정된 것을 확인할 수 있다.
-또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고있는 있지만 Next-Hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 
+또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고는 있지만 Next-Hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 iBGP neighbor에 `next-hop-self`를 추가하면된다. 그럼 `Edge_Router`가 `ISP`에게 광고를 받아서 iBGP에 전달할 때, Next-Hop을 자신의 ip로 바꿔서 전달하게 된다.
+
+<br>
+
+### 적용 후
+```java
+R1#show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 43
+Paths: (1 available, best #1, table default)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65003
+    10.1.0.1 from 10.1.0.1 (10.255.0.1)
+      Origin IGP, metric 100, localpref 100, valid, internal, best
+      rx pathid: 0, tx pathid: 0x0
+----------------------------------------------------------------------------------------------------------------------------
+R2#show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 43
+Paths: (1 available, best #1, table default)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65003
+    10.2.0.1 from 10.2.0.1 (10.255.0.1)
+      Origin IGP, metric 100, localpref 100, valid, internal, best
+      rx pathid: 0, tx pathid: 0x0
+```
+`Edge_Router`에서 iBGP neighbor에 `next-hop-self` 적용 후 `R1`과 `R2`에서 `8.8.8.8`의 Next-Hop이 Edge_Router의 인터페이스 ip로 변경이 된것을 확인할 수 있으며, **no best path**에서 **best**로 경로가 활성화 된것을 확인할 수 있다.
+
 
 <br>
 
 ### localpref 정책 추가 후 결과
 ```java
+Edge-Router# show ip bgp 8.8.8.8
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 8.8.8.8/32, version 222
+Paths: (3 available, best #1)
+Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
+te, is in HW
 
-```
-```
-```
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65002 , path sourced external to AS
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
+      Origin IGP, MED 4294967295, localpref 200, weight 0
 
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65004 , path sourced external to AS
+    20.3.0.2 (metric 0) from 20.3.0.2 (10.255.0.4)
+      Origin IGP, MED 4294967295, localpref 100, weight 0
 
-###
+  Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
+      Origin IGP, MED 100, localpref 100, weight 0
+
+  Path-id 1 advertised to peers:
+    10.1.0.2           10.2.0.2           20.2.0.2           20.3.0.2    
+----------------------------------------------------------------------------------------------------------------------------
+R1#show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 44
+Paths: (1 available, best #1, table default)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65002
+    10.1.0.1 from 10.1.0.1 (10.255.0.1)
+      Origin IGP, localpref 200, valid, internal, best
+      rx pathid: 0, tx pathid: 0x0
+----------------------------------------------------------------------------------------------------------------------------
+R2#show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 44
+Paths: (1 available, best #1, table default)
+  Not advertised to any peer
+  Refresh Epoch 1
+  65002
+    10.2.0.1 from 10.2.0.1 (10.255.0.1)
+      Origin IGP, localpref 200, valid, internal, best
+      rx pathid: 0, tx pathid: 0x0
+```
+`Edge_Router`에서 localpref 정책을 다시 적용한 결과, `8.8.8.8`에 대한 **best path**가 MED가 설정 되어있었던 `20.2.0.2(ISP2)`에서 localpref 200이 설정된 `20.1.0.2(ISP1)`로 변경되었다. 그러므로 localpref가 MED보다 우선인 것을 확인할 수 있다.
+iBGP 피어인 `R1`, `R2`에서도 동일하게 localpref 200 경로가 best path로 선정되었으며, 정책 적용 전 `ISP2` 경로가 MED 100으로 선택되던 것과 달리 localpref 값이 전달되어 경로 선택에 반영됨을 확인하였다.
+
