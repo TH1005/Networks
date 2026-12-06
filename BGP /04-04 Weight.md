@@ -387,175 +387,98 @@ Paths: (1 available, no best path)
 weight는 속성값을 iBGP 내부로 전달하지 않는다. `Edge_Router`가 2대인 환경에서 각 라우터가 `ISP` 방향으로 weight를 설정했을 때, 내부 
 
 
-<br>
-
-### Edge_Router Config (변경 부분만)
+### Edge_Router_1 Config (BGP 부분)
 ```java
+route-map MAP_Weight permit 10
+  set weight 100
+!
 router bgp 65001
   router-id 10.255.0.1
   bestpath med missing-as-worst
   bestpath always-compare-med
-
+  address-family ipv4 unicast
+    network 10.1.0.0/30
+    network 10.3.0.0/30
+  neighbor 10.1.0.2
+    remote-as 65001
+    address-family ipv4 unicast
+      next-hop-self
+  neighbor 10.3.0.2
+    remote-as 65001
+    address-family ipv4 unicast
+      next-hop-self
   neighbor 20.1.0.2
     remote-as 65002
     address-family ipv4 unicast
+      route-map MAP_Weight in
 ```
 
 ---
 
-###  ISP2 Config (변경 부분만)
+### Edge_Router_2 Config (BGP 부분)
 ```java
-ip prefix-list Pre_8.8.8.8 seq 10 permit 8.8.8.8/32
+route-map MAP_Weight permit 10
+  set weight 100
 !
-route-map MAP_MED_8.8.8.8 permit 10
-   match ip address prefix-list Pre_8.8.8.8
-   set metric 100
-!
-router bgp 65003
-   neighbor 20.2.0.1 route-map MAP_MED_8.8.8.8 out
+router bgp 65001
+  router-id 10.255.0.3
+  address-family ipv4 unicast
+    network 10.2.0.0/30
+    network 10.3.0.0/30
+  neighbor 10.2.0.2
+    remote-as 65001
+    address-family ipv4 unicast
+      next-hop-self
+  neighbor 10.3.0.1
+    remote-as 65001
+    address-family ipv4 unicast
+      next-hop-self
+  neighbor 20.2.0.2
+    remote-as 65003
+    address-family ipv4 unicast
+      route-map MAP_Weight in
 ```
 
-`Edge_Router` 기존 구성에서 MED 값으로 **best path**가 선정되는지 확인하기 위해 localpref를 설정한 route-map을 우선 삭제하였다.
-MED는 기본적으로 같은 AS에서 받은 경로끼리만 비교하지만, 현재는 `ISP`마다 AS 번호가 달라 그대로는 비교되지 않는다. 따라서 AS가 달라도 MED를 비교하도록 `bestpath always-compare-med`를 설정하였다.
-또한 MED가 없는(not set) 경로는 0으로 취급되어, MED 100을 설정한 경로보다 오히려 우선하게 된다(MED는 낮은 값이 우선). 이를 방지하기 위해 MED가 없는 경로를 가장 나쁜 값으로 취급하는 `bestpath med missing-as-worst`를 설정하였다.
+---
 
-`ISP2`는 `Edge_Router`에게 `8.8.8.8`을 광고할 때 MED 100을 설정하여 광고하도록 정책을 설정하였다.
+###  Router Config (BGP 부분)
+```java
+router bgp 65001
+ bgp router-id 10.255.0.2
+ bgp log-neighbor-changes
+ neighbor 10.1.0.1 remote-as 65001
+ neighbor 10.2.0.1 remote-as 65001
+ !
+ address-family ipv4
+  neighbor 10.1.0.1 activate
+  neighbor 10.2.0.1 activate
+ exit-address-family
+```
+
+`Router`와 `Edge_Router`들은 모두 iBGP 피어링을 맺은 상태이다. `ISP1`과 `ISP2`는 각 `Edge_Router_1`과 `Edge_Router_2`에게 `8.8.8.8`을 광고하고 있다. 각 `Edge_Router`는 `ISP` 방향으로 weight값을 잡아 놓은 상태이며 이때 `Router`의 **best path**를 확인해볼것이다.
 
 <br>
 
 ### 적용 후 확인 결과
 ```java
-Edge-Router# show ip bgp 8.8.8.8
-BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 8.8.8.8/32, version 219
-Paths: (3 available, best #3)
-Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
-te, is in HW
-
-  Path type: external, path is valid, not best reason: MED, no labeled nexthop
-  AS-Path: 65002 , path sourced external to AS
-    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
-      Origin IGP, MED 4294967295, localpref 100, weight 0
-
-  Path type: external, path is valid, not best reason: newer EBGP path, no label
-ed nexthop
-  AS-Path: 65004 , path sourced external to AS
-    20.3.0.2 (metric 0) from 20.3.0.2 (10.255.0.4)
-      Origin IGP, MED 4294967295, localpref 100, weight 0
-
-  Advertised path-id 1
-  Path type: external, path is valid, is best path, no labeled nexthop, in rib
-  AS-Path: 65003 , path sourced external to AS
-    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
-      Origin IGP, MED 100, localpref 100, weight 0
-
-  Path-id 1 advertised to peers:
-    10.1.0.2           10.2.0.2           20.1.0.2           20.3.0.2
------------------------------------------------------------------------------------------------------------------------------
-R1#show ip bgp 8.8.8.8
-BGP routing table entry for 8.8.8.8/32, version 0
-Paths: (1 available, no best path)
+Router#show ip bgp 8.8.8.8
+BGP routing table entry for 8.8.8.8/32, version 16
+Paths: (2 available, best #2, table default)
   Not advertised to any peer
   Refresh Epoch 1
   65003
-    20.2.0.2 (inaccessible) from 10.1.0.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, valid, internal
+    10.2.0.1 from 10.2.0.1 (10.255.0.3)
+      Origin IGP, localpref 100, valid, internal
       rx pathid: 0, tx pathid: 0
-
-----------------------------------------------------------------------------------------------------------------------------
-R2#show ip bgp 8.8.8.8
-BGP routing table entry for 8.8.8.8/32, version 0
-Paths: (1 available, no best path)
-  Not advertised to any peer
-  Refresh Epoch 1
-  65003
-    20.2.0.2 (inaccessible) from 10.2.0.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, valid, internal
-      rx pathid: 0, tx pathid: 0
-```
-
-`Edge_Router`에서 `8.8.8.8`에 대한 경로를 확인한 결과, `20.2.0.2(ISP2)`가 MED 100으로 **best path**로 선정된 것을 확인할 수 있다.
-또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고는 있지만 next-hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 iBGP neighbor에 `next-hop-self`를 추가하면된다. 그럼 `Edge_Router`가 `ISP`에게 광고를 받아서 iBGP에 전달할 때, next-hop을 자신의 ip로 바꿔서 전달하게 된다.
-
-<br>
-
-### 적용 후
-```java
-R1#show ip bgp 8.8.8.8
-BGP routing table entry for 8.8.8.8/32, version 43
-Paths: (1 available, best #1, table default)
-  Not advertised to any peer
-  Refresh Epoch 1
-  65003
-    10.1.0.1 from 10.1.0.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, valid, internal, best
-      rx pathid: 0, tx pathid: 0x0
-----------------------------------------------------------------------------------------------------------------------------
-R2#show ip bgp 8.8.8.8
-BGP routing table entry for 8.8.8.8/32, version 43
-Paths: (1 available, best #1, table default)
-  Not advertised to any peer
-  Refresh Epoch 1
-  65003
-    10.2.0.1 from 10.2.0.1 (10.255.0.1)
-      Origin IGP, metric 100, localpref 100, valid, internal, best
-      rx pathid: 0, tx pathid: 0x0
-```
-`Edge_Router`에서 iBGP neighbor에 `next-hop-self` 적용 후 `R1`과 `R2`에서 `8.8.8.8`의 next-hop이 Edge_Router의 인터페이스 ip로 변경이 된것을 확인할 수 있으며, **no best path**에서 **best**로 경로가 활성화 된것을 확인할 수 있다.
-
-
-<br>
-
-### localpref 정책 추가 후 결과
-```java
-Edge-Router# show ip bgp 8.8.8.8
-BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 8.8.8.8/32, version 222
-Paths: (3 available, best #1)
-Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
-te, is in HW
-
-  Advertised path-id 1
-  Path type: external, path is valid, is best path, no labeled nexthop, in rib
-  AS-Path: 65002 , path sourced external to AS
-    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
-      Origin IGP, MED 4294967295, localpref 200, weight 0
-
-  Path type: external, path is valid, not best reason: Local Preference, no labe
-led nexthop
-  AS-Path: 65004 , path sourced external to AS
-    20.3.0.2 (metric 0) from 20.3.0.2 (10.255.0.4)
-      Origin IGP, MED 4294967295, localpref 100, weight 0
-
-  Path type: external, path is valid, not best reason: Local Preference, no labe
-led nexthop
-  AS-Path: 65003 , path sourced external to AS
-    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
-      Origin IGP, MED 100, localpref 100, weight 0
-
-  Path-id 1 advertised to peers:
-    10.1.0.2           10.2.0.2           20.2.0.2           20.3.0.2    
-----------------------------------------------------------------------------------------------------------------------------
-R1#show ip bgp 8.8.8.8
-BGP routing table entry for 8.8.8.8/32, version 44
-Paths: (1 available, best #1, table default)
-  Not advertised to any peer
   Refresh Epoch 1
   65002
     10.1.0.1 from 10.1.0.1 (10.255.0.1)
-      Origin IGP, localpref 200, valid, internal, best
-      rx pathid: 0, tx pathid: 0x0
-----------------------------------------------------------------------------------------------------------------------------
-R2#show ip bgp 8.8.8.8
-BGP routing table entry for 8.8.8.8/32, version 44
-Paths: (1 available, best #1, table default)
-  Not advertised to any peer
-  Refresh Epoch 1
-  65002
-    10.2.0.1 from 10.2.0.1 (10.255.0.1)
-      Origin IGP, localpref 200, valid, internal, best
+      Origin IGP, localpref 100, valid, internal, best
       rx pathid: 0, tx pathid: 0x0
 ```
-`Edge_Router`에서 localpref 정책을 다시 적용한 결과, `8.8.8.8`에 대한 **best path**가 MED가 설정 되어있었던 `20.2.0.2(ISP2)`에서 localpref 200이 설정된 `20.1.0.2(ISP1)`로 변경되었다. 그러므로 localpref가 MED보다 우선인 것을 확인할 수 있다.
-iBGP 피어인 `R1`, `R2`에서도 동일하게 localpref 200 경로가 best path로 선정되었으며, 정책 적용 전 `ISP2` 경로가 MED 100으로 선택되던 것과 달리 localpref 값이 전달되어 경로 선택에 반영됨을 확인하였다.
+
+`Router`에서 show ip bgp 8.8.8.8로 확인한 결과, `Edge_Router_1(10.1.0.1)`을 통해 학습한 `ISP1` 경로가 **best path**로 선정되었다. 두 경로는 모두 iBGP로 수신하였고 localpref 100, MED 없음으로 동일하다. `Edge_Router`에 설정한 weight는 iBGP로 전달되지 않으므로 `Router`는 weight를 알 수 없고, 속성 단계에서는 우선순위가 갈리지 않았다. 따라서 후순위 비교대상인 router-id 비교에서 `Edge_Router_1`의 router-id(10.255.0.1)가 `Edge_Router_2`의 router-id(10.255.0.3)보다 낮아 `ISP1` 경로가 **best path**로 선정되었다. 이를 통해 weight는 해당 장비에서만 유효하며 iBGP 피어에는 영향을 주지 않음을 확인할 수 있다.
+<br>
+
+
 
