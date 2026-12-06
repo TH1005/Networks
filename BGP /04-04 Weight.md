@@ -1,5 +1,4 @@
-
-> # 4-3 아웃바운드 경로 제어 (Weight)
+<img width="996" height="491" alt="image" src="https://github.com/user-attachments/assets/58883001-1fce-4e2f-8819-1b95e5cc1934" />> # 4-4 아웃바운드 경로 제어 (Weight)
 
 ## 개요
 BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 나가는 트래픽이 어떤 회선을 사용할지 선택하는 것이다. 앞선 인바운드 제어가 인접 AS에 네트워크를 광고할 때 속성값을 부여하여 외부에서 들어오는 경로를 유도하는 방식이었다면, 아웃바운드 제어는 외부 AS로부터 경로를 받을 때 LocalPref와 Weight 값을 부여하여 외부로 나가는 경로의 우선순위를 정한다.
@@ -11,6 +10,7 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 ## Weight(Cisco 전용)란
 
 **Weight**는 AS 내부에서 외부로 나가는 경로의 우선순위를 정하는 BGP 속성이다. 같은 프리픽스에 대해서 여러개의 경로가 있을 때, 속성값이 더 높은 경로를 **best path**로 선택한다. 기본값은 해당 장비에서 직접 생성한 로컬 경로같은 경우 32768을 가지며. iBGP/eBGP로 학습한 경로는 0을 가지게 된다. 로컬 경로가 최우선시 되는 이유는 해당 장비에 직결된 프리픽스에 대해서 불필요한 우회를 하지 않도록 하기 위함이다. weight는 cisco 전용 속성이며 표준이 아니다. 타 벤더도 별도의 속성이 존재한다.
+
 
 ### 특징
 
@@ -47,32 +47,30 @@ BGP에서 아웃바운드 경로 제어는 내부 네트워크에서 외부로 �
 <img width="636" height="312" alt="image" src="https://github.com/user-attachments/assets/e560380d-321c-4fe6-8c01-6e91a06ba556" />
 
 
-
 - `Edge_Router` : `R1`이 `ISP`와 통신하기 위해서 거쳐야 하는 엣지 라우터이다. `10.1.0.0/30`과 ``10.2.0.0/30``을 광고한다.
 - `R1` : `ISP`와 통신하기 위한 라우터이며, AS65001로 엣지 라우터와 iBGP 피어링을 맺고 있다.
 - `ISP` : 엣지 라우터 넘어 `R1`이 통신할 회선이며 `8.8.8.8`과 `1.1.1.1`로 가는 경로가 2개이다. **weight**를 테스트하기 위한 다중 경로 구성이다.
-- 사용 장비 : CISCO vNXOS(Edge_router), Arista vEOS(ISP)
+- 사용 장비 : CISCO vNXOS(Edge_router), CISCO vIOS(R1), Arista vEOS(ISP)
 
 
 <br>
 
 ## 2. 테스트 시나리오
 
-> 1. **LocalPref**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.
-> 2. `8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.
+> 1. **weight**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.
+> 2. `8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어에게 전달되는지 확인.
 
 
 <br>
 
 ## 3. 테스트
 
-## 3.1 테스트 1 (**LocalPref**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.)
+## 3.1 테스트 1 (**weight**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.)
 ### Edge_Router Config (AS65001)
 ```java
-route-map MAP_LocalPref permit 10
-  set local-preference 200
+route-map MAP_Weight permit 10
+  set weight 200
 !
-
 interface Ethernet1/1
   no switchport
   ip address 10.1.0.1/30
@@ -80,39 +78,31 @@ interface Ethernet1/1
 
 interface Ethernet1/2
   no switchport
-  ip address 10.2.0.1/30
+  ip address 20.1.0.1/30
   no shutdown
 
 interface Ethernet1/3
   no switchport
-  ip address 20.1.0.1/30
-  no shutdown
-
-interface Ethernet1/4
-  no switchport
   ip address 20.2.0.1/30
   no shutdown
-
-interface Ethernet1/5
-  no switchport
-  ip address 20.3.0.1/30
-  no shutdown
-
+!
 router bgp 65001
   router-id 10.255.0.1
+  bestpath med missing-as-worst
+  bestpath always-compare-med
   address-family ipv4 unicast
     network 10.1.0.0/30
-    network 10.2.0.0/30
+  neighbor 10.1.0.2
+    remote-as 65001
+    address-family ipv4 unicast
   neighbor 20.1.0.2
     remote-as 65002
     address-family ipv4 unicast
-      route-map MAP_LocalPref in
+      route-map MAP_Weight in
   neighbor 20.2.0.2
     remote-as 65003
     address-family ipv4 unicast
-  neighbor 20.3.0.2
-    remote-as 65004
-    address-family ipv4 unicast
+
 ```
 
 ---
@@ -124,18 +114,12 @@ interface Ethernet1
    ip address 20.1.0.2/30
 !
 interface Loopback0
-   ip address 10.255.0.2/32
-!
-interface Loopback1
-   ip address 8.8.8.8/32
-!
-interface Loopback2
    ip address 1.1.1.1/32
-
+!
 ip routing
 !
 router bgp 65002
-   router-id 10.255.0.2
+   router-id 10.255.1.1
    neighbor 20.1.0.1 remote-as 65001
    network 1.1.1.1/32
    network 8.8.8.8/32
@@ -150,116 +134,89 @@ interface Ethernet1
    ip address 20.2.0.2/30
 !
 interface Loopback0
-   ip address 10.255.0.3/32
-!
-interface Loopback1
    ip address 8.8.8.8/32
 !
-interface Loopback2
+interface Loopback1
    ip address 1.1.1.1/32
 !
+ip routing
+!
+route-map MAP_MED permit 10
+   set metric 100
+!
 router bgp 65003
-   router-id 10.255.0.3
+   router-id 10.255.1.2
    neighbor 20.2.0.1 remote-as 65001
+   neighbor 20.2.0.1 route-map MAP_MED out
    network 1.1.1.1/32
    network 8.8.8.8/32
 !
 ```
 
----
-
-### ISP3 Config (AS65004)
-```java
-interface Ethernet1
-   no switchport
-   ip address 20.3.0.2/30
-!
-interface Loopback0
-   ip address 10.255.0.4/32
-!
-interface Loopback1
-   ip address 8.8.8.8/32
-!
-interface Loopback2
-   ip address 9.9.9.9/32
-!
-router bgp 65004
-   router-id 10.255.0.4
-   neighbor 20.3.0.1 remote-as 65001
-   network 8.8.8.8/32
-   network 9.9.9.9/32
-!
-```
-
 ### 설정 요약 
-`AS65001`인 `Edge_Router`는 각 `ISP`와 eBGP 피어링을 맺고 있다. 각 **ISP1, ISP2**는 `8.8.8.8`과 `1.1.1.1`을 `ISP3`은 `8.8.8.8`과 `9.9.9.9`를 `Edge_Router`에게 광고하고 있고, 여기서 `Edge_Router`에 router-map으로 LocalPref를 설정하여 `8.8.8.8`과 `1.1.1.1`로 통신할 때 `ISP1`회선을 사용할 수 있도록 설정하였다.
+`AS65001`인 `Edge_Router`는 각 `ISP`와 eBGP 피어링을 맺고 있다. 각 **ISP1, ISP2**는 `8.8.8.8`과 `1.1.1.1`을 `Edge_Router`에게 광고하고 있고, 여기서 `Edge_Router`에 router-map으로 weight를 설정하여 `8.8.8.8`과 `1.1.1.1`로 통신할 때 `ISP1`회선을 사용할 수 있도록 설정하였다. 
+weight값과 MED값의 우선순위를 비교하기 위해서 ISP2에는 `Edge_Router`에 광고할 때 MED 값을 설정하여 광고한다. 
 
 <br>
 
 ## best path 확인
 ```java
-Edge-Router# show ip bgp 8.8.8.8
+Edge_Router# show ip bgp 8.8.8.8
 BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 8.8.8.8/32, version 163
-Paths: (3 available, best #3)
+BGP routing table entry for 8.8.8.8/32, version 33
+Paths: (2 available, best #1)
 Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
 te, is in HW
-
-  Path type: external, path is valid, not best reason: Local Preference, no labe
-led nexthop
-  AS-Path: 65004 , path sourced external to AS
-    20.3.0.2 (metric 0) from 20.3.0.2 (10.255.0.4)
-      Origin IGP, MED not set, localpref 100, weight 0
-
-  Path type: external, path is valid, not best reason: newer EBGP path, no label
-ed nexthop
-  AS-Path: 65003 , path sourced external to AS
-    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
-      Origin IGP, MED not set, localpref 100, weight 0
 
   Advertised path-id 1
   Path type: external, path is valid, is best path, no labeled nexthop, in rib
   AS-Path: 65002 , path sourced external to AS
-    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
-      Origin IGP, MED not set, localpref 200, weight 0
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.1.1)
+      Origin IGP, MED 4294967295, localpref 100, weight 200
+
+  Path type: external, path is valid, not best reason: Weight, no labeled nextho
+p
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.1.2)
+      Origin IGP, MED 100, localpref 100, weight 0
 
   Path-id 1 advertised to peers:
-    20.2.0.2           20.3.0.2    
+    10.1.0.2           20.2.0.2  
 
 ------------------------------------------------------------------------------------------------------------------------------
 
-Edge-Router# show ip bgp 1.1.1.1
+Edge_Router# show ip bgp 1.1.1.1
 BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 1.1.1.1/32, version 162
-Paths: (2 available, best #2)
+BGP routing table entry for 1.1.1.1/32, version 32
+Paths: (2 available, best #1)
 Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
 te, is in HW
-
-  Path type: external, path is valid, not best reason: Local Preference, no labe
-led nexthop
-  AS-Path: 65003 , path sourced external to AS
-    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.0.3)
-      Origin IGP, MED not set, localpref 100, weight 0
 
   Advertised path-id 1
   Path type: external, path is valid, is best path, no labeled nexthop, in rib
   AS-Path: 65002 , path sourced external to AS
-    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.0.2)
-      Origin IGP, MED not set, localpref 200, weight 0
+    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.1.1)
+      Origin IGP, MED 4294967295, localpref 100, weight 200
+
+  Path type: external, path is valid, not best reason: Weight, no labeled nextho
+p
+  AS-Path: 65003 , path sourced external to AS
+    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.1.2)
+      Origin IGP, MED 100, localpref 100, weight 0
 
   Path-id 1 advertised to peers:
-    20.2.0.2           20.3.0.2  
+    10.1.0.2           20.2.0.2  
 ```
 
-`Edge_Router`에서 `1.1.1.1`와 `8.8.8.8`의 `best path`는 `20.1.0.2(ISP1)`로 선정되었다. 두 경로는 `weight(0)`, `AS-PATH(65003과 65002)`, `Origin(IGP)`이 모두 동일하나  localpref 값이 200과 100으로 설정되어있기 때문에 이 두 값을 비교하여 localpref가 더 높은 `20.1.0.2(ISP1)`이 **best path**로 선정되었다.
+`Edge_Router`에서 `8.8.8.8`과 `1.1.1.1` 모두 `20.1.0.2(ISP1)`를 next-hop으로 하는 경로가 **best path**로 선정되었다. `ISP1` 경로는 route-map으로 weight 200을 설정하였고, MED는 설정하지 않아 `missing-as-worst`에 의해 4294967295로 취급된다. 반면 `20.2.0.2(ISP2)` 경로는 weight 0, MED 100이다. MED만 비교하면 `ISP2`가 유리하지만, weight가 **best path** 선택에서 가장 먼저 비교되므로 weight가 높은 `ISP1`이 MED 비교 이전 단계에서 **best path**로 선정되었다. 이를 통해 weight가 MED보다 우선함을 확인하였다.
 
 <br>
 
-## 3.2 테스트 2 (`8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어인 `R1`과 `R2`에게도 적용이 되었는지 확인.)
+## 3.2 테스트 2 (`8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어에게 전달되는지 확인.)
 
-<img width="1100" height="687" alt="image" src="https://github.com/user-attachments/assets/680d6b3e-737a-43e0-aca3-d7ea212ce66e" />
+<img width="996" height="491" alt="image" src="https://github.com/user-attachments/assets/a9c2c429-a4a2-4fcd-b2dc-8dce7da1e1bc" />
 
-`ISP1`, `ISP2`는 모두 `8.8.8.8`과 `1.1.1.1`을 광고한다. 여기서 route-map 설정을 통해 `Edge_Router`에서 `8.8.8.8`은 `ISP1`로 `1.1.1.1`은 `ISP2`를 next-hop으로 하는 경로가 best path로 선정되도록 localpref를 설정할 것이다.
+`ISP1`, `ISP2`는 모두 `8.8.8.8`과 `1.1.1.1`을 광고한다. 여기서 route-map 설정을 통해 `Edge_Router`에서 `8.8.8.8`은 `ISP1`로 `1.1.1.1`은 `ISP2`를 next-hop으로 하는 경로가 best path로 선정되도록 Edge_Router에 weight를 설정할 것이다. 
 
 <br>
 
@@ -433,7 +390,7 @@ led nexthop
 
 <br>
 
-### R1과 R2의 Next-Hop 확인
+### R1과 R2의 next-hop 확인
 
 ```java
 R1>show ip bgp 8.8.8.8
@@ -571,7 +528,7 @@ Paths: (1 available, no best path)
 ```
 
 `Edge_Router`에서 `8.8.8.8`에 대한 경로를 확인한 결과, `20.2.0.2(ISP2)`가 MED 100으로 **best path**로 선정된 것을 확인할 수 있다.
-또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고는 있지만 Next-Hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 iBGP neighbor에 `next-hop-self`를 추가하면된다. 그럼 `Edge_Router`가 `ISP`에게 광고를 받아서 iBGP에 전달할 때, Next-Hop을 자신의 ip로 바꿔서 전달하게 된다.
+또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고는 있지만 next-hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 iBGP neighbor에 `next-hop-self`를 추가하면된다. 그럼 `Edge_Router`가 `ISP`에게 광고를 받아서 iBGP에 전달할 때, next-hop을 자신의 ip로 바꿔서 전달하게 된다.
 
 <br>
 
@@ -597,7 +554,7 @@ Paths: (1 available, best #1, table default)
       Origin IGP, metric 100, localpref 100, valid, internal, best
       rx pathid: 0, tx pathid: 0x0
 ```
-`Edge_Router`에서 iBGP neighbor에 `next-hop-self` 적용 후 `R1`과 `R2`에서 `8.8.8.8`의 Next-Hop이 Edge_Router의 인터페이스 ip로 변경이 된것을 확인할 수 있으며, **no best path**에서 **best**로 경로가 활성화 된것을 확인할 수 있다.
+`Edge_Router`에서 iBGP neighbor에 `next-hop-self` 적용 후 `R1`과 `R2`에서 `8.8.8.8`의 next-hop이 Edge_Router의 인터페이스 ip로 변경이 된것을 확인할 수 있으며, **no best path**에서 **best**로 경로가 활성화 된것을 확인할 수 있다.
 
 
 <br>
