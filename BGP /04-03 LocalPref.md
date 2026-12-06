@@ -432,7 +432,7 @@ led nexthop
 
 <br>
 
-### R1과 R2의 Next-Hop 확인
+### R1과 R2의 next-hop 확인
 
 ```java
 R1>show ip bgp 8.8.8.8
@@ -570,7 +570,7 @@ Paths: (1 available, no best path)
 ```
 
 `Edge_Router`에서 `8.8.8.8`에 대한 경로를 확인한 결과, `20.2.0.2(ISP2)`가 MED 100으로 **best path**로 선정된 것을 확인할 수 있다.
-또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고는 있지만 Next-Hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 iBGP neighbor에 `next-hop-self`를 추가하면된다. 그럼 `Edge_Router`가 `ISP`에게 광고를 받아서 iBGP에 전달할 때, Next-Hop을 자신의 ip로 바꿔서 전달하게 된다.
+또한 iBGP 이웃들에게도 MED 값이 전달되어 `20.2.0.2(ISP2)` 후보로 두고는 있지만 next-hop 20.2.0.2에는 도달할 수 없어서 현재 비활성화 상태가 되었다. 이때 `Edge_Router`에서 iBGP neighbor에 `next-hop-self`를 추가하면된다. 그럼 `Edge_Router`가 `ISP`에게 광고를 받아서 iBGP에 전달할 때, next-hop을 자신의 ip로 바꿔서 전달하게 된다.
 
 <br>
 
@@ -596,7 +596,7 @@ Paths: (1 available, best #1, table default)
       Origin IGP, metric 100, localpref 100, valid, internal, best
       rx pathid: 0, tx pathid: 0x0
 ```
-`Edge_Router`에서 iBGP neighbor에 `next-hop-self` 적용 후 `R1`과 `R2`에서 `8.8.8.8`의 Next-Hop이 Edge_Router의 인터페이스 ip로 변경이 된것을 확인할 수 있으며, **no best path**에서 **best**로 경로가 활성화 된것을 확인할 수 있다.
+`Edge_Router`에서 iBGP neighbor에 `next-hop-self` 적용 후 `R1`과 `R2`에서 `8.8.8.8`의 next-hop이 Edge_Router의 인터페이스 ip로 변경이 된것을 확인할 수 있으며, **no best path**에서 **best**로 경로가 활성화 된것을 확인할 수 있다.
 
 
 <br>
