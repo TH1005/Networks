@@ -37,66 +37,77 @@ BGP는 관리자가 정책을 통해서 경로 광고를 제어한다. 예를 �
 <br>
 
 ## 1. 테스트 구성도
-<img width="636" height="312" alt="image" src="https://github.com/user-attachments/assets/e560380d-321c-4fe6-8c01-6e91a06ba556" />
+<img width="769" height="513" alt="image" src="https://github.com/user-attachments/assets/b1f7ab84-56d7-4803-a64b-c18f5d1373d7" />
 
 
-- `Edge_Router` : `R1`이 `ISP`와 통신하기 위해서 거쳐야 하는 엣지 라우터이다. `10.1.0.0/30`과 ``10.2.0.0/30``을 광고한다.
-- `R1` : `ISP`와 통신하기 위한 라우터이며, AS65001로 엣지 라우터와 iBGP 피어링을 맺고 있다.
-- `ISP` : 엣지 라우터 넘어 `R1`이 통신할 회선이며 `8.8.8.8`과 `1.1.1.1`로 가는 경로가 2개이다. **weight**를 테스트하기 위한 다중 경로 구성이다.
-- 사용 장비 : CISCO vNXOS(Edge_router), CISCO vIOS(R1), Arista vEOS(ISP)
+- `customer` : 고객사의 라우터로 `UPSTREAM`과 통신하기 위해서 `ISP` 라우터와 BGP 피어링을 맺고 있으며 4개의 프리픽스를 광고한다. 여기서 3개의 프리픽스는 커뮤니티 태그가 붙는다.
+- `ISP1`, `ISP2` : 중간 회선사업자로 `customer`과 eBGP 피어링을 `ISP` 끼리는 iBGP 피어링을 맺고 `customer`와 `UPSTREAM`의 광고를 받아서 전달하는 역할을 한다.
+- `UPSTREAM` : 상위 통신사로 외부 대역을 고객에게 광고하는 역할을 한다.
+
+- 사용 장비 : CISCO vNXOS(ISP1, ISP2), Arista vEOS(customer, UPSTEAM1, UPSTEAM2)
 
 
 <br>
 
 ## 2. 테스트 시나리오
 
-> 1. **weight**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.
-> 2. `8.8.8.8`은 `ISP1`, `1.1.1.1`은 `ISP2`가 best path가 될 수 있도록 ip prefix를 route-map에 적용. 엣지 라우터에서 설정된 **best path**가 iBGP 피어에게 전달되는지 확인.
-> 3. `Edge_Router` 2대 구성에서 `8.8.8.8` 경로에 적용한 weight의 iBGP 전달 여부 확인
+> 1. `customer`에서 광고한는 프리픽스에 태그가 다른 피어에게도 전달되는지 확인 및 커뮤니티 별 정책 적용 확인
+> 2. `customer`에서 광고하는 666 커뮤니티 태그가 달린 프리픽스 차단 확인 
+> 3. `customer` 주 회선 failover 테스트
 
 
 <br>
 
 ## 3. 테스트
 
-## 3.1 테스트 1 (**weight**를 설정하여 `8.8.8.8`과 `1.1.1.1`이 `ISP1`을 **best path**로 선정하도록 설정.)
-### Edge_Router Config (AS65001)
+## 3.1 테스트 1 (`customer`에서 광고한는 프리픽스에 태그가 다른 피어에게도 전달되는지 확인 및 커뮤니티 별 정책 적용 확인)
+### customer (AS65001)
 ```java
-route-map MAP_Weight permit 10
-  set weight 200
+interface Ethernet1
+   description to-isp1
+   no switchport
+   ip address 10.0.12.1/30
 !
-interface Ethernet1/1
-  no switchport
-  ip address 10.1.0.1/30
-  no shutdown
-
-interface Ethernet1/2
-  no switchport
-  ip address 20.1.0.1/30
-  no shutdown
-
-interface Ethernet1/3
-  no switchport
-  ip address 20.2.0.1/30
-  no shutdown
+interface Ethernet2
+   description to-isp2
+   no switchport
+   ip address 10.0.13.1/30
+!
+ip routing
+!
+ip prefix-list PL-BH seq 5 permit 10.1.2.1/32
+ip prefix-list PL-LOWPREF seq 5 permit 10.1.4.0/24
+ip prefix-list PL-NOEXP seq 5 permit 10.1.3.0/24
+!
+ip route 10.1.2.1/32 Null0
+!
+route-map TO-ISP permit 10
+   match ip address prefix-list PL-NOEXP
+   set community no-export
+!
+route-map TO-ISP permit 20
+   match ip address prefix-list PL-LOWPREF
+   set community 65000:80
+!
+route-map TO-ISP permit 30
+   match ip address prefix-list PL-BH
+   set community 65000:666
+!
+route-map TO-ISP permit 40
 !
 router bgp 65001
-  router-id 10.255.0.1
-  bestpath med missing-as-worst
-  bestpath always-compare-med
-  address-family ipv4 unicast
-    network 10.1.0.0/30
-  neighbor 10.1.0.2
-    remote-as 65001
-    address-family ipv4 unicast
-  neighbor 20.1.0.2
-    remote-as 65002
-    address-family ipv4 unicast
-      route-map MAP_Weight in
-  neighbor 20.2.0.2
-    remote-as 65003
-    address-family ipv4 unicast
-
+   router-id 10.255.0.1
+   neighbor 10.0.12.2 remote-as 65000
+   neighbor 10.0.12.2 description isp1
+   neighbor 10.0.12.2 route-map TO-ISP out
+   neighbor 10.0.12.2 send-community
+   neighbor 10.0.13.2 remote-as 65000
+   neighbor 10.0.13.2 description isp2
+   neighbor 10.0.13.2 send-community
+   network 10.1.0.0/24
+   network 10.1.2.1/32
+   network 10.1.3.0/24
+   network 10.1.4.0/24
 ```
 
 ---
@@ -121,51 +132,178 @@ router bgp 65002
 
 ---
 
-### ISP2 Config (AS65003)
+### ISP1 Config (AS65000)
 ```java
-interface Ethernet1
-   no switchport
-   ip address 20.2.0.2/30
-!
-interface Loopback0
-   ip address 8.8.8.8/32
-!
-interface Loopback1
-   ip address 1.1.1.1/32
-!
-ip routing
-!
-route-map MAP_MED permit 10
-   set metric 100
-!
-router bgp 65003
-   router-id 10.255.1.2
-   neighbor 20.2.0.1 remote-as 65001
-   neighbor 20.2.0.1 route-map MAP_MED out
-   network 1.1.1.1/32
-   network 8.8.8.8/32
-!
+ip prefix-list CUST-IN seq 5 permit 10.1.0.0/16 le 32 
+ip community-list standard CL-BLACKHOLE seq 5 permit 65000:666 
+ip community-list standard CL-LOWPREF seq 5 permit 65000:80 
+ip community-list standard CL-LP-LOW seq 5 permit 65000:80 
+route-map CUST-IN permit 10
+  match community CL-BLACKHOLE CL-LOWPREF 
+  set ip next-hop 192.0.2.1    
+  set local-preference 80
+  set community 65000:100 additive 
+route-map CUST-IN permit 20
+  match community CL-LP-LOW CL-BLACKHOLE 
+  set ip next-hop 192.0.2.1    
+  set local-preference 50
+  set community 65000:100 additive 
+route-map CUST-IN permit 30
+  set local-preference 100
+  set community 65000:100 additive 
+vrf context management
+
+interface Ethernet1/1
+  description to-cust
+  no switchport
+  ip address 10.0.12.2/30
+  no shutdown
+
+interface Ethernet1/2
+  description to-isp2
+  no switchport
+  ip address 10.0.23.1/30
+  no shutdown
+  
+router bgp 65000
+  router-id 10.255.0.2
+  address-family ipv4 unicast
+  neighbor 10.0.12.1
+    remote-as 65001
+    description cust
+    address-family ipv4 unicast
+      send-community
+      prefix-list CUST-IN in
+      route-map CUST-IN in
+  neighbor 10.0.23.2
+    remote-as 65000
+    description isp2
+    address-family ipv4 unicast
+      send-community
+      next-hop-self
+---
+
+### ISP2 (AS65000)
+```java
+ip community-list standard CL-BLACKHOLE seq 5 permit 65000:666 
+ip community-list standard CL-CUST seq 5 permit 65000:100 
+ip community-list standard CL-LOWPREF seq 5 permit 65000:80 
+route-map CUST-IN permit 10
+  match community CL-LOWPREF 
+  set local-preference 80
+  set community 65000:100 additive 
+route-map CUST-IN permit 20
+  match community CL-BLACKHOLE 
+  set ip next-hop 192.0.2.1    
+route-map CUST-IN permit 30
+  set local-preference 100
+  set community 65000:100 additive 
+route-map UP-OUT deny 5
+  match community CL-BLACKHOLE 
+route-map UP-OUT permit 10
+  match community CL-CUST 
+route-map UP1-IN permit 10
+  set community 65000:300 additive 
+route-map UP2-IN permit 10
+  set community 65000:300 additive 
+  
+interface Ethernet1/1
+  description to-isp1
+  no switchport
+  ip address 10.0.23.2/30
+  no shutdown
+
+interface Ethernet1/2
+  description to-up1
+  no switchport
+  ip address 10.0.24.1/30
+  no shutdown
+
+interface Ethernet1/3
+  description to-up2
+  no switchport
+  ip address 10.0.25.1/30
+  no shutdown
+
+interface Ethernet1/4
+  no switchport
+  ip address 10.0.13.2/30
+  no shutdown
+  
+router bgp 65000
+  router-id 10.255.0.3
+  address-family ipv4 unicast
+  neighbor 10.0.13.1
+    remote-as 65001
+    description cust
+    address-family ipv4 unicast
+      send-community
+      route-map CUST-IN in
+  neighbor 10.0.23.1
+    remote-as 65000
+    description isp1
+    address-family ipv4 unicast
+      send-community
+      next-hop-self
+  neighbor 10.0.24.2
+    remote-as 65100
+    description up1
+    address-family ipv4 unicast
+      send-community
+      route-map UP1-IN in
+      route-map UP-OUT out
+  neighbor 10.0.25.2
+    remote-as 65200
+    description up2
+    address-family ipv4 unicast
+      send-community
+      route-map UP2-IN in
+      route-map UP-OUT out
+```
 
 ---
 
-### Router Config (AS65001)
+### UPSTREAM1 (AS65100)
 ```java
-interface GigabitEthernet0/0
- ip address 10.1.0.2 255.255.255.252
- duplex auto
- speed auto
- media-type rj45
- !
-router bgp 65001
- bgp router-id 10.255.0.2
- bgp log-neighbor-changes
- neighbor 10.1.0.1 remote-as 65001
- !
- address-family ipv4
-  neighbor 10.1.0.1 activate
- exit-address-family
+interface Ethernet1
+   description to-isp2
+   no switchport
+   ip address 10.0.24.2/30
+!
+interface Loopback0
+   ip address 203.0.113.1/24
+!
+ip routing
+!
+router bgp 65100
+   router-id 10.255.0.4
+   neighbor 10.0.24.1 remote-as 65000
+   neighbor 10.0.24.1 description isp2
+   neighbor 10.0.24.1 send-community
+   network 203.0.113.0/24
 ```
 
+---
+
+### UPSTREAM2 (AS65200)
+```java
+interface Ethernet1
+   description to-isp2
+   no switchport
+   ip address 10.0.25.2/30
+!
+interface Loopback0
+   ip address 203.0.113.1/24
+!
+ip routing
+!
+router bgp 65200
+   router-id 10.255.0.5
+   neighbor 10.0.25.1 remote-as 65000
+   neighbor 10.0.25.1 description isp2
+   neighbor 10.0.25.1 send-community
+   network 203.0.113.0/24
+```
 
 ### 설정 요약 
 `AS65001`인 `Edge_Router`는 각 `ISP`와 eBGP 피어링을 맺고 있다. 각 **ISP1, ISP2**는 `8.8.8.8`과 `1.1.1.1`을 `Edge_Router`에게 광고하고 있고, 여기서 `Edge_Router`에 router-map으로 weight를 설정하여 `8.8.8.8`과 `1.1.1.1`로 통신할 때 `ISP1`회선을 사용할 수 있도록 설정하였다. 
