@@ -36,7 +36,8 @@ BGP는 관리자가 정책을 통해서 경로 광고를 제어한다. 예를 �
 <br>
 
 ## 1. 테스트 구성도
-<img width="769" height="513" alt="image" src="https://github.com/user-attachments/assets/b1f7ab84-56d7-4803-a64b-c18f5d1373d7" />
+<img width="807" height="592" alt="image" src="https://github.com/user-attachments/assets/31947d4f-bffc-4d1f-8eb8-71388db3be17" />
+
 
 
 - `customer` : 고객사의 라우터로 `UPSTREAM`과 통신하기 위해서 `ISP` 라우터와 BGP 피어링을 맺고 있으며 4개의 프리픽스를 광고한다. 여기서 3개의 프리픽스는 커뮤니티 태그가 붙는다.
