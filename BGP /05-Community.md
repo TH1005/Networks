@@ -3,8 +3,7 @@
 
 ## 개요
 
-<img width="1830" height="849" alt="image" src="https://github.com/user-attachments/assets/f7852ac8-dfbf-42dc-8639-a8e4953f3536" />
-
+<img width="1304" height="616" alt="image" src="https://github.com/user-attachments/assets/b5e39050-850c-46a3-8f93-4185f054b50e" />
 
 
 <br>
