@@ -36,11 +36,13 @@ BGP는 관리자가 정책을 통해서 경로 광고를 제어한다. 예를 �
 <br>
 
 ## 1. 테스트 구성도
-<img width="807" height="592" alt="image" src="https://github.com/user-attachments/assets/31947d4f-bffc-4d1f-8eb8-71388db3be17" />
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/a6a41880-f45a-4502-b7f3-19c73e63eda4" />
 
 
 
-#### customer
+
+
+### customer
 고객사의 라우터 역할로 `UPSTREAM`과 통신하기 위해서 `ISP` 라우터와 BGP 피어링을 맺고 있으며 총 5개의 프리픽스를 광고한다. <br>
 **10.1.0.0/24**는 별도의 정책을 설정하지 않는 광고 대역이다. <br>
 **10.1.2.0/24**는 외부(UPSTREAM)에서 공격받고 있는 대역을 가정, 내부에서 ISP에게 인바운드 패킷 폐기 처리를 요청하는 대역이다. <br>
@@ -63,9 +65,11 @@ BGP는 관리자가 정책을 통해서 경로 광고를 제어한다. 예를 �
 
 ## 2. 테스트 시나리오
 
-> - `customer`
-> - `customer`에서 광고하는 666 커뮤니티 태그가 달린 프리픽스 차단 확인 
-> - `customer` 주 회선 failover 테스트
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/923029cc-3537-431d-b34c-15d580f570e3" />
+
+
+> - `customer`에서 광고하는 각 대역과 부착된 태그에 따라서 광고 전파 및 차단, 경로 설정이 올바르게 되는지 확인
+> - `UPSTREAM1`에서 광고하는 203.0.113.0/24가 ISP2를 통해서 다시 `UPSTREAM2`로 광고되지 않도록 커뮤니티 설정 
 
 
 <br>
