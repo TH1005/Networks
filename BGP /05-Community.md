@@ -40,20 +40,32 @@ BGP는 관리자가 정책을 통해서 경로 광고를 제어한다. 예를 �
 
 
 
-- `customer` : 고객사의 라우터로 `UPSTREAM`과 통신하기 위해서 `ISP` 라우터와 BGP 피어링을 맺고 있으며 4개의 프리픽스를 광고한다. 여기서 3개의 프리픽스는 커뮤니티 태그가 붙는다.
-- `ISP1`, `ISP2` : 중간 회선사업자로 `customer`과 eBGP 피어링을 `ISP` 끼리는 iBGP 피어링을 맺고 `customer`와 `UPSTREAM`의 광고를 받아서 전달하는 역할을 한다.
-- `UPSTREAM` : 상위 통신사로 외부 대역을 고객에게 광고하는 역할을 한다.
+#### customer
+고객사의 라우터 역할로 `UPSTREAM`과 통신하기 위해서 `ISP` 라우터와 BGP 피어링을 맺고 있으며 총 5개의 프리픽스를 광고한다. <br>
+10.1.0.0/24는 별도의 정책을 설정하지 않는 광고 대역이다. <br>
+10.1.2.0/24는 외부(UPSTREAM)에서 공격받고 있는 대역을 가정, 내부에서 ISP에게 인바운드 패킷 폐기 처리를 요청하는 대역이다. <br>
+10.1.3.0/24는 `ISP1`에게만 광고를 하고 no-export 태그를 붙여서 `ISP`의 eBGP 피어인 `UPSTREAM`에 광고되지 않도록 처리한다. <br>
+10.1.4.0/24는 `ISP2`에게 80태그를 붙여서 광고하며, `ISP2`는 광고를 받은 10.1.4.0/24에 localpref 80 설정을 한다. <br>
+10.2.0.0/24는 `ISP`에는 광고를 전송하지만 `ISP`에서는 10.1.0.0/16에 대한 광고만 받도록 설정하여, 해당 광고를 무시한다.
 
-- 사용 장비 : CISCO vNXOS(ISP1, ISP2), Arista vEOS(customer, UPSTEAM1, UPSTEAM2)
+### ISP
+`UPSTREAM`과 `customer`의 광고를 전달하는 역할을 한다. 
+`UPSTREAM`에서 광고받은 203.0.113.0/24 대역은 300 태그를 붙여서 ISP2가 연결된 다른 `UPSTREAM`으로 보내지 않도록 설정한다. <br>
+`customer`에게 받은 광고는 100 태그를 붙여서 UPSTREAM에 올라갈 수 있도록한다.
+
+### UPSTREAM 
+203.0.113.0/24 대역을 `ISP2`에게 광고한다.
+
+**사용 장비 : CISCO vNXOS(ISP1, ISP2), Arista vEOS(customer, UPSTEAM1, UPSTEAM2)**
 
 
 <br>
 
 ## 2. 테스트 시나리오
 
-> 1. `customer`에서 광고한는 프리픽스에 태그가 다른 피어에게도 전달되는지 확인 및 커뮤니티 별 정책 적용 확인
-> 2. `customer`에서 광고하는 666 커뮤니티 태그가 달린 프리픽스 차단 확인 
-> 3. `customer` 주 회선 failover 테스트
+> - `customer`
+> - `customer`에서 광고하는 666 커뮤니티 태그가 달린 프리픽스 차단 확인 
+> - `customer` 주 회선 failover 테스트
 
 
 <br>
