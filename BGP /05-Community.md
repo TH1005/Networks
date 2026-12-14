@@ -349,56 +349,100 @@ router bgp 65200
 
 <br>
 
-## best path 확인
+## customer 광고 확인
 ```java
-Edge_Router# show ip bgp 8.8.8.8
-BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 8.8.8.8/32, version 33
-Paths: (2 available, best #1)
-Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
-te, is in HW
-
-  Advertised path-id 1
-  Path type: external, path is valid, is best path, no labeled nexthop, in rib
-  AS-Path: 65002 , path sourced external to AS
-    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.1.1)
-      Origin IGP, MED 4294967295, localpref 100, weight 200
-
-  Path type: external, path is valid, not best reason: Weight, no labeled nextho
-p
-  AS-Path: 65003 , path sourced external to AS
-    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.1.2)
-      Origin IGP, MED 100, localpref 100, weight 0
-
-  Path-id 1 advertised to peers:
-    10.1.0.2           20.2.0.2  
+cust(config)#show ip bgp neighbors 10.0.12.2 advertised-routes detai
+BGP routing table information for VRF default
+Router identifier 10.255.0.1, local AS number 65001
+Update wait-install is disabled
+BGP routing table entry for 10.1.0.0/24
+ Paths: 1 available
+  65001
+    10.0.12.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 4d23h ago, valid, local, best, redistributed (Connected)
+      Rx SAFI: Unicast
+BGP routing table entry for 10.1.2.0/24
+ Paths: 1 available
+  65001
+    10.0.12.1 from - (0.0.0.0)
+      Origin INCOMPLETE, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 00:00:39 ago, valid, local, best, redistributed (Static)
+      Community: 65000:666
+      Rx SAFI: Unicast
+BGP routing table entry for 10.1.3.0/24
+ Paths: 1 available
+  65001
+    10.0.12.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 4d23h ago, valid, local, best, redistributed (Connected)
+      Community: no-export
+      Rx SAFI: Unicast
+BGP routing table entry for 10.1.4.0/24
+ Paths: 1 available
+  65001
+    10.0.12.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 4d23h ago, valid, local, best, redistributed (Connected)
+      Rx SAFI: Unicast
+BGP routing table entry for 10.2.0.0/24
+ Paths: 1 available
+  65001
+    10.0.12.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 3d10h ago, valid, local, best, redistributed (Connected)
+      Rx SAFI: Unicast
 
 ------------------------------------------------------------------------------------------------------------------------------
 
-Edge_Router# show ip bgp 1.1.1.1
-BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 1.1.1.1/32, version 32
-Paths: (2 available, best #1)
-Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
-te, is in HW
-
-  Advertised path-id 1
-  Path type: external, path is valid, is best path, no labeled nexthop, in rib
-  AS-Path: 65002 , path sourced external to AS
-    20.1.0.2 (metric 0) from 20.1.0.2 (10.255.1.1)
-      Origin IGP, MED 4294967295, localpref 100, weight 200
-
-  Path type: external, path is valid, not best reason: Weight, no labeled nextho
-p
-  AS-Path: 65003 , path sourced external to AS
-    20.2.0.2 (metric 0) from 20.2.0.2 (10.255.1.2)
-      Origin IGP, MED 100, localpref 100, weight 0
-
-  Path-id 1 advertised to peers:
-    10.1.0.2           20.2.0.2  
+cust(config)#show ip bgp neighbors 10.0.13.2 advertised-routes detail
+BGP routing table information for VRF default
+Router identifier 10.255.0.1, local AS number 65001
+Update wait-install is disabled
+BGP routing table entry for 10.1.0.0/24
+ Paths: 1 available
+  65001
+    10.0.13.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 4d23h ago, valid, local, best, redistributed (Connected)
+      Rx SAFI: Unicast
+BGP routing table entry for 10.1.2.0/24
+ Paths: 1 available
+  65001
+    10.0.13.1 from - (0.0.0.0)
+      Origin INCOMPLETE, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 00:01:00 ago, valid, local, best, redistributed (Static)
+      Community: 65000:666
+      Rx SAFI: Unicast
+BGP routing table entry for 10.1.4.0/24
+ Paths: 1 available
+  65001
+    10.0.13.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 4d23h ago, valid, local, best, redistributed (Connected)
+      Community: 65000:80
+      Rx SAFI: Unicast
+BGP routing table entry for 10.2.0.0/24
+ Paths: 1 available
+  65001
+    10.0.13.1 from - (0.0.0.0)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 3d10h ago, valid, local, best, redistributed (Connected)
+      Rx SAFI: Unicast
+BGP routing table entry for 203.0.113.0/24
+ Paths: 1 available
+  65001 65000 65200
+    10.0.13.1 from 10.0.12.2 (10.255.0.2)
+      Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
+      Received 00:15:52 ago, valid, external, best
+      Community: 0:300
+      Rx SAFI: Unicast
 ```
 
-`Edge_Router`에서 `8.8.8.8`과 `1.1.1.1` 모두 `20.1.0.2(ISP1)`를 next-hop으로 하는 경로가 **best path**로 선정되었다. `ISP1` 경로는 route-map으로 weight 200을 설정하였고, MED는 설정하지 않아 `missing-as-worst`에 의해 4294967295로 취급된다. 반면 `20.2.0.2(ISP2)` 경로는 weight 0, MED 100이다. MED만 비교하면 `ISP2`가 유리하지만, weight가 **best path** 선택에서 가장 먼저 비교되므로 weight가 높은 `ISP1`이 MED 비교 이전 단계에서 **best path**로 선정되었다. 이를 통해 weight가 MED보다 우선함을 확인하였다.
+customer에서 `show ip bgp neighbors <이웃IP> advertised-routes detail`로  각 ISP에게 광고하는 광고 테이블을 확인할 수 있다. <br>
+- `ISP1` : customer가 가진 모든 프리픽스를 다 광고하고 있음, 설정된 정책에 따라서 10.1.2.0/24는 **666**태그를 10.1.3.0/24는 **no-export** 태그를 달고 광고중이다.
+- `ISP1` : deny 시켰던 10.1.3.0/24을 제외한 모든 프리픽스를 광고하고 있다. `ISP2`도 설정된 정책에 따라서 10.1.2.0/24에는 **666**태그를 10.1.4.0/24에는 **80**태그를 달고 광고하고 있다. 광고 테이블을 보면 203.0.113.0/24가 **ISP2**에게 광고 되고 있는데 이는 테이블에서 경로를 확인해보면 `65001 65000 65200`로 해당 프리픽스가 `ISP1`이 **best path**로 선정되어 있기 때문에 `ISP1`에게 받은  `UPSTREAM`의 광고를 다시 `ISP2`에게 광고중인것이다.
+
 
 <br>
 
