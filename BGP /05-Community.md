@@ -349,7 +349,7 @@ router bgp 65200
 
 <br>
 
-## customer 광고 확인
+## customer 광고 테이블 확인
 ```java
 cust(config)#show ip bgp neighbors 10.0.12.2 advertised-routes detai
 BGP routing table information for VRF default
@@ -441,7 +441,7 @@ BGP routing table entry for 203.0.113.0/24
 
 customer에서 `show ip bgp neighbors <이웃IP> advertised-routes detail`로  각 ISP에게 광고하는 광고 테이블을 확인할 수 있다. <br>
 - `ISP1` : customer가 가진 모든 프리픽스를 다 광고하고 있음, 설정된 정책에 따라서 10.1.2.0/24는 **666**태그를 10.1.3.0/24는 **no-export** 태그를 달고 광고중이다.
-- `ISP1` : deny 시켰던 10.1.3.0/24을 제외한 모든 프리픽스를 광고하고 있다. `ISP2`도 설정된 정책에 따라서 10.1.2.0/24에는 **666**태그를 10.1.4.0/24에는 **80**태그를 달고 광고하고 있다. 광고 테이블을 보면 203.0.113.0/24가 **ISP2**에게 광고 되고 있는데 이는 테이블에서 경로를 확인해보면 `65001 65000 65200`로 해당 프리픽스가 `ISP1`이 **best path**로 선정되어 있기 때문에 `ISP1`에게 받은  `UPSTREAM`의 광고를 다시 `ISP2`에게 광고중인것이다.
+- `ISP2` : deny 시켰던 10.1.3.0/24을 제외한 모든 프리픽스를 광고하고 있다. `ISP2`도 설정된 정책에 따라서 10.1.2.0/24에는 **666**태그를 10.1.4.0/24에는 **80**태그를 달고 광고하고 있다. 광고 테이블을 보면 203.0.113.0/24가 **ISP2**에게 광고 되고 있는데 이는 테이블에서 경로를 확인해보면 `65001 65000 65200`로 해당 프리픽스가 `ISP1`이 **best path**로 선정되어 있기 때문에 `ISP1`에게 받은  `UPSTREAM`의 광고를 다시 `ISP2`에게 광고중인것이다.
 
 
 <br>
