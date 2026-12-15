@@ -302,6 +302,9 @@ router bgp 65000
       route-map AD_UPSTREAM out
 ```
 
+`ISP2`도 동일하게 `customer`에게 10.1.0.0/16에 포함되는 프리픽스 광고만 받고, 666 태그를 달고 광고된 10.1.2.0/24 대역을 Null0으로 `UPSTREAM`에서 통신을 시도해서 `ISP2`로 들어올 때 패킷을 바로 폐기시켜버리도록 설정했다. 
+내.외부에서 들어오고 나갈 때 트래픽을 구분할 수 있도록 `customer`광고와 `UPSTREAM`광고를 구분할 수 있게 하기 위해서 `customer`의 광고에는 100 태그를 `UPSTREAM`의 광고는 300을 설정하도록 했다.
+
 </details>
 
 ---
@@ -378,7 +381,7 @@ BGP routing table entry for 10.1.2.0/24
     10.0.12.1 from - (0.0.0.0)
       Origin INCOMPLETE, metric -, localpref -, IGP metric -, weight -, tag 0
       Received 00:00:39 ago, valid, local, best, redistributed (Static)
-      Community: 65000:666
+      Community: 65000:666              # 태그 부착
       Rx SAFI: Unicast
 BGP routing table entry for 10.1.3.0/24
  Paths: 1 available
@@ -386,7 +389,7 @@ BGP routing table entry for 10.1.3.0/24
     10.0.12.1 from - (0.0.0.0)
       Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
       Received 4d23h ago, valid, local, best, redistributed (Connected)
-      Community: no-export
+      Community: no-export              # 태그 부착
       Rx SAFI: Unicast
 BGP routing table entry for 10.1.4.0/24
  Paths: 1 available
@@ -422,7 +425,7 @@ BGP routing table entry for 10.1.2.0/24
     10.0.13.1 from - (0.0.0.0)
       Origin INCOMPLETE, metric -, localpref -, IGP metric -, weight -, tag 0
       Received 00:01:00 ago, valid, local, best, redistributed (Static)
-      Community: 65000:666
+      Community: 65000:666              # 태그 부착
       Rx SAFI: Unicast
 BGP routing table entry for 10.1.4.0/24
  Paths: 1 available
@@ -430,7 +433,7 @@ BGP routing table entry for 10.1.4.0/24
     10.0.13.1 from - (0.0.0.0)
       Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
       Received 4d23h ago, valid, local, best, redistributed (Connected)
-      Community: 65000:80
+      Community: 65000:80              # 태그 부착
       Rx SAFI: Unicast
 BGP routing table entry for 10.2.0.0/24
  Paths: 1 available
@@ -445,18 +448,60 @@ BGP routing table entry for 203.0.113.0/24
     10.0.13.1 from 10.0.12.2 (10.255.0.2)
       Origin IGP, metric -, localpref -, IGP metric -, weight -, tag 0
       Received 00:15:52 ago, valid, external, best
-      Community: 0:300
+      Community: 0:300              # 태그 부착
       Rx SAFI: Unicast
 ```
 
-customer에서 `show ip bgp neighbors <이웃IP> advertised-routes detail`로  각 ISP에게 광고하는 광고 테이블을 확인할 수 있다. <br>
+`customer`에서 `show ip bgp neighbors <이웃IP> advertised-routes detail`로  각 ISP에게 광고하는 광고 테이블을 확인할 수 있다. <br>
 - `ISP1` : customer가 가진 모든 프리픽스를 다 광고하고 있음, 설정된 정책에 따라서 10.1.2.0/24는 **666**태그를 10.1.3.0/24는 **no-export** 태그를 달고 광고중이다.
+<br>
 - `ISP2` : deny 시켰던 10.1.3.0/24을 제외한 모든 프리픽스를 광고하고 있다. `ISP2`도 설정된 정책에 따라서 10.1.2.0/24에는 **666**태그를 10.1.4.0/24에는 **80**태그를 달고 광고하고 있다. 광고 테이블을 보면 203.0.113.0/24가 **ISP2**에게 광고 되고 있는데 이는 테이블에서 경로를 확인해보면 `65001 65000 65200`로 해당 프리픽스가 `ISP1`이 **best path**로 선정되어 있기 때문에 `ISP1`에게 받은  `UPSTREAM`의 광고를 다시 `ISP2`에게 광고중인것이다.
 
 
 <br>
 
+
 ## ISP1/ISP2 받은 광고 확인 
+
+```java
+ISP1# show ip bgp neighbors 10.0.12.1 routes 
+
+Peer 10.0.12.1 routes for address family IPv4 Unicast:
+BGP table version is 16, Local Router ID is 10.255.0.2
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>e10.1.0.0/24        10.0.12.1                                      0 65001 i
+  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
+*>e10.1.3.0/24        10.0.12.1                                      0 65001 i
+*>e10.1.4.0/24        10.0.12.1                                      0 65001 i
+
+------------------------------------------------------------------------------------------------------------------------------
+
+ISP2# show ip bgp neighbors 10.0.13.1 routes 
+
+Peer 10.0.13.1 routes for address family IPv4 Unicast:
+BGP table version is 25, Local Router ID is 10.255.0.3
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>e10.1.0.0/24        10.0.13.1                                      0 65001 i
+  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
+* e10.1.4.0/24        10.0.13.1                          80          0 65001 i
+
+```
+
+각 `ISP`에서 `customer`에게 받은 광고를 확인한 결과 `ISP1`에서는 5개의 프리픽스 중 `ISP`에서 허용한 대역이 아닌 10.2.0.0/24을 제외한 모든 프리픽스에 대한 광고를 수신하였다. `ISP2`는 10.1.3.0/24까지 제외한 3개의 프리픽스에 대한 광고를 수신한 것을 확인할 수 있다.
+위에서 `customer`는 `ISP2`에게 `ISP1`에게서 받은 203.0.113.0/24를 광고했지만 `ISP2`는 `customer`에게서 받은 203.0.113.0/24 광고의 path에 `65001 65000 65200` 자신의 AS 번호가 붙어있기 때문에 eBGP 루프방지 메커니즘에 의해서 `customer`에게 받은 광고는 폐기 처리된다.
+
 
 
 
