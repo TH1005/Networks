@@ -452,10 +452,113 @@ BGP routing table entry for 203.0.113.0/24
       Rx SAFI: Unicast
 ```
 
-`customer`에서 `show ip bgp neighbors <이웃IP> advertised-routes detail`로  각 ISP에게 광고하는 광고 테이블을 확인할 수 있다. <br>
-- `ISP1` : customer가 가진 모든 프리픽스를 다 광고하고 있음, 설정된 정책에 따라서 10.1.2.0/24는 **666**태그를 10.1.3.0/24는 **no-export** 태그를 달고 광고중이다.
+`customer`에서 `show ip bgp neighbors <이웃IP> advertised-routes detail` 명령어를 통해 각 ISP로 송신하는 광고 테이블을 확인할 수 있다.
+
+- **ISP1** : customer가 보유한 자사 프리픽스를 모두 광고하고 있으며, 설정된 정책에 따라 10.1.2.0/24에는 666 태그를, 10.1.3.0/24에는 no-export 태그를 부착하여 광고 중이다.
+
+- **ISP2** : 아웃바운드 정책에서 차단(deny)한 10.1.3.0/24를 제외한 프리픽스를 광고하고 있으며, 설정된 정책에 따라 10.1.2.0/24에는 666 태그를, 10.1.4.0/24에는 80 태그를 달아 광고하고 있다. 또한 광고 테이블을 보면 외부 대역인 203.0.113.0/24가 `ISP2`에게 함께 광고되고 있는데, BGP 테이블에서 해당 경로`65001 65000 65200`를 확인해 보면 `ISP1` 경유 경로가 **best Path**로 선출되어 있기 때문에 ISP1로부터 수신한 `UPSTREAM`의 경로가 아웃바운드 필터 미적용으로 인해 `ISP2`에게 재광고되고 있는 것이다.
+
 <br>
-- `ISP2` : deny 시켰던 10.1.3.0/24을 제외한 모든 프리픽스를 광고하고 있다. `ISP2`도 설정된 정책에 따라서 10.1.2.0/24에는 **666**태그를 10.1.4.0/24에는 **80**태그를 달고 광고하고 있다. 광고 테이블을 보면 203.0.113.0/24가 **ISP2**에게 광고 되고 있는데 이는 테이블에서 경로를 확인해보면 `65001 65000 65200`로 해당 프리픽스가 `ISP1`이 **best path**로 선정되어 있기 때문에 `ISP1`에게 받은  `UPSTREAM`의 광고를 다시 `ISP2`에게 광고중인것이다.
+
+
+## ISP에서 태그에 따라 적용된 정책 확인
+
+```java
+
+ISP1# show ip route 10.1.2.0
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
+
+
+10.1.2.0/24, ubest/mbest: 1/0
+*via 192.0.2.1, [20/0], 00:05:19, bgp-65000, external, tag 65001
+
+
+
+
+
+ISP1# show ip bgp neighbors 10.0.23.2 advertised-routes
+
+
+
+Peer 10.0.23.2 routes for address family IPv4 Unicast:
+BGP table version is 18, Local Router ID is 10.255.0.2
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - best2
+
+
+
+Network Next Hop Metric LocPrf Weight Path
+*>e10.1.0.0/24 10.0.12.1 0 65001 i
+*>e10.1.2.0/24 192.0.2.1 0 65001 ?
+*>e10.1.3.0/24 10.0.12.1 0 65001 i
+*>e10.1.4.0/24 10.0.12.1 0 65001 i
+
+
+
+--------------------------------------------------------------------------------------------------------------
+
+```
+
+
+
+ISP2# show ip bgp 10.1.3.0
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 10.1.3.0/24, version 19
+Paths: (1 available, best #1)
+Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib route, is in HW
+
+
+
+Advertised path-id 1
+Path type: internal, path is valid, is best path, no labeled nexthop, in rib
+AS-Path: 65001 , path sourced external to AS
+10.0.23.1 (metric 0) from 10.0.23.1 (10.255.0.2)
+Origin IGP, MED not set, localpref 100, weight 0
+Community: 65000:100 no-export
+
+
+
+
+
+ISP2# show ip bgp 10.1.4.0/24
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP routing table entry for 10.1.4.0/24, version 18
+Paths: (2 available, best #1)
+Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib route, is in HW
+
+
+
+Advertised path-id 1
+Path type: internal, path is valid, is best path, no labeled nexthop, in rib
+AS-Path: 65001 , path sourced external to AS
+10.0.23.1 (metric 0) from 10.0.23.1 (10.255.0.2)
+Origin IGP, MED not set, localpref 100, weight 0
+Community: 65000:100
+
+
+
+Path type: external, path is valid, not best reason: Local Preference, no labe
+led nexthop
+AS-Path: 65001 , path sourced external to AS
+10.0.13.1 (metric 0) from 10.0.13.1 (10.255.0.1)
+Origin IGP, MED not set, localpref 80, weight 0
+Community: 65000:80 65000:100
+
+
+Path-id 1 advertised to peers:
+10.0.2.2 10.0.25.2
+```
+
+`ISP1`에서는 666 태그가 적용된 10.1.2.0/24의 Next-Hop이 블랙홀 더미 IP인 192.0.2.1(Null0)로 변경되어 라우팅 테이블(*via 192.0.2.1)에 정상 등록되었으며, 해당 블랙홀 경로를 `ISP2`와의 iBGP 광고 테이블로도 동일하게 전파하여 백본 단에서 트래픽이 즉시 폐기되도록 반영되었다.
+
+`ISP2`에서는 `ISP1`로부터 iBGP를 통해 수신한 10.1.3.0/24에 no-export 태그가 유지되면서 advertised to peers 항목이 제외되어 외부 `UPSTREAM`으로의 재광고가 차단되었다. 또한 10.1.4.0/24는 customer 직결 경로가 65000:80 정책에 의해 localpref 80으로 낮아지며 탈락하고, localpref 100을 유지한 ISP1 경유 iBGP 경로가 **best path**로 선출되어 주 회선 우선 처리가 정상 적용되었다.
 
 
 <br>
