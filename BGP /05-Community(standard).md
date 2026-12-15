@@ -1,5 +1,5 @@
 
-> # 5. Community
+> # 5. Community(standard)
 
 ## 개요
 
