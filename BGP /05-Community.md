@@ -26,11 +26,22 @@ BGP는 관리자가 정책을 통해서 경로 광고를 제어한다. 예를 �
 <br>
 
 
-## 동작 방식
+### 동작 단계
 
-1. 광고할 프리픽스를 prefix-list로 지정한 뒤, route-map을 통해 커뮤니티 태그를 부착하여 이웃 라우터로 전송
-2. 별도의 prefix-list를 생성하지 않고, 전달받은 커뮤니티 태그를 기준으로 경로를 매칭하여 원하는 BGP 속성(Local Preference 변경, 필터링 등)을 적용한다.
-3. 커뮤니티는 **선택적 전이** 속성이므로, 별도로 삭제하지 않는 한 다음 AS로 경로가 넘어갈 때 태그도 유지되기 때문에 연쇄적인 정책 제어가 가능하다.
+| 단계 | 구분 | 동작 내용 | 비고 |
+| :--- | :--- | :--- | :--- |
+| **1단계** | **태그 부착 (송신)** | 광고할 프리픽스를 `prefix-list`로 지정한 뒤, `route-map`으로 커뮤니티 태그를 붙여 이웃 라우터로 전송 | 네이버에 `send-community` 설정 필요 |
+| **2단계** | **정책 적용 (수신)** | 별도의 `prefix-list` 없이 `community-list`로 태그를 매칭해 `Local Preference` 변경, 블랙홀(`Null0`), 필터링 등 적용 | 프리픽스가 추가되어도 수신 측 정책 수정 불필요 |
+| **3단계** | **속성 전파 (전이)** | **선택적 전이(Optional Transitive)** 속성이므로 별도로 삭제하지 않는 한 다음 AS로 넘어갈 때도 태그가 유지되어 연쇄 제어 가능 | `additive` 미사용 시 기존 태그 덮어쓰기 |
+
+### 커뮤니티 유형별 전파 범위
+
+| 커뮤니티 유형 | 대표 값 | 전파 범위 | 동작 설명 |
+| :--- | :--- | :--- | :--- |
+| **일반 커뮤니티** | `AS:값` (예: `65000:80`, `65000:100`) | **iBGP / eBGP 모두 전파** | 별도로 삭제하지 않는 한 타 AS까지 계속 전달 |
+| **NO_EXPORT** | `no-export` | **동일 AS 내부(iBGP)까지만** | 내부 iBGP로는 전파되나 외부 eBGP 피어로는 광고 차단 |
+| **NO_ADVERTISE** | `no-advertise` | **전파 안 함 (수신 라우터 한정)** | 수신한 라우터에서만 경로를 유지하고 iBGP/eBGP 모든 이웃으로 광고 차단 |
+| **LOCAL_AS** | `local-as` (`no-export-subconfed`) | **로컬 서브 AS 내부까지만** | Confederation 내 다른 멤버 AS 및 외부 eBGP 피어로 광고 차단 |
 
 
 <br>
@@ -647,5 +658,71 @@ est2
 
 <br>
 
+## UPSTREAM 라우팅 테이블 및 통신 확인
+
+```java
+UPSTREAM1#show ip route bgp
+
+VRF: default
+Codes: C - connected, S - static, K - kernel, 
+       O - OSPF, IA - OSPF inter area, E1 - OSPF external type 1,
+       E2 - OSPF external type 2, N1 - OSPF NSSA external type 1,
+       N2 - OSPF NSSA external type2, B - Other BGP Routes,
+       B I - iBGP, B E - eBGP, R - RIP, I L1 - IS-IS level 1,
+       I L2 - IS-IS level 2, O3 - OSPFv3, A B - BGP Aggregate,
+       A O - OSPF Summary, NG - Nexthop Group Static Route,
+       V - VXLAN Control Service, M - Martian,
+       DH - DHCP client installed default route,
+       DP - Dynamic Policy Route, L - VRF Leaked,
+       G  - gRIBI, RC - Route Cache Route
+
+ B E      10.1.0.0/24 [200/0] via 10.0.24.1, Ethernet1
+ B E      10.1.4.0/24 [200/0] via 10.0.24.1, Ethernet1
+
+--------------------------------------------------------------------------------------------------------------
+
+UPSTREAM2#show ip route bgp 
+
+VRF: default
+Codes: C - connected, S - static, K - kernel, 
+       O - OSPF, IA - OSPF inter area, E1 - OSPF external type 1,
+       E2 - OSPF external type 2, N1 - OSPF NSSA external type 1,
+       N2 - OSPF NSSA external type2, B - Other BGP Routes,
+       B I - iBGP, B E - eBGP, R - RIP, I L1 - IS-IS level 1,
+       I L2 - IS-IS level 2, O3 - OSPFv3, A B - BGP Aggregate,
+       A O - OSPF Summary, NG - Nexthop Group Static Route,
+       V - VXLAN Control Service, M - Martian,
+       DH - DHCP client installed default route,
+       DP - Dynamic Policy Route, L - VRF Leaked,
+       G  - gRIBI, RC - Route Cache Route
+
+ B E      10.1.0.0/24 [200/0] via 10.0.25.1, Ethernet1
+ B E      10.1.4.0/24 [200/0] via 10.0.25.1, Ethernet1
+
+```
+
+<br>
+
+각 `UPSTREAM`의 라우팅 테이블에는 최종으로 별도의 정책이 없었던 10.1.0.0/24와 `ISP2`에서 locapref 80을 설정하는 정책이 적용된 10.1.4.0/24가 `UPSTREAM`으로 광고되어 라우팅 테이블에 등록 되엇다. 
+
+<br>
+
+```java
+UPSTREAM1#traceroute 10.1.0.1 source 203.0.113.1
+traceroute to 10.1.0.1 (10.1.0.1), 30 hops max, 60 byte packets
+ 1  10.0.24.1 (10.0.24.1)  35.318 ms  40.471 ms  49.258 ms
+ 2  10.1.0.1 (10.1.0.1)  61.578 ms  71.632 ms  79.267 ms
+
+UPSTREAM1#traceroute 10.1.4.1 source 203.0.113.1
+traceroute to 10.1.4.1 (10.1.4.1), 30 hops max, 60 byte packets
+ 1  10.0.24.1 (10.0.24.1)  31.441 ms  35.775 ms  40.047 ms
+ 2  10.0.23.1 (10.0.23.1)  46.949 ms  53.088 ms  59.969 ms
+ 3  10.1.4.1 (10.1.4.1)  69.942 ms  76.503 ms  82.423 ms
+```
+
+ `ISP2`에서 203.0.113.0/24의 **best path**로 설정된 `UPSTREAM1`에서 customer 내부로 통신결과 
+
+
+<br>
 
 
