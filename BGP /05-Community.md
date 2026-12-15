@@ -362,7 +362,7 @@ router bgp 65200
 
 <br>
 
-## customer 광고 테이블 확인
+## customer -> ISP 광고 테이블 확인
 ```java
 cust(config)#show ip bgp neighbors 10.0.12.2 advertised-routes detai
 BGP routing table information for VRF default
@@ -461,6 +461,53 @@ BGP routing table entry for 203.0.113.0/24
 <br>
 
 
+## ISP1/ISP2 받은 광고 확인 
+
+```java
+ISP1# show ip bgp neighbors 10.0.12.1 routes 
+
+Peer 10.0.12.1 routes for address family IPv4 Unicast:
+BGP table version is 16, Local Router ID is 10.255.0.2
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>e10.1.0.0/24        10.0.12.1                                      0 65001 i
+  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
+*>e10.1.3.0/24        10.0.12.1                                      0 65001 i
+*>e10.1.4.0/24        10.0.12.1                                      0 65001 i
+
+------------------------------------------------------------------------------------------------------------------------------
+
+ISP2# show ip bgp neighbors 10.0.13.1 routes 
+
+Peer 10.0.13.1 routes for address family IPv4 Unicast:
+BGP table version is 25, Local Router ID is 10.255.0.3
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>e10.1.0.0/24        10.0.13.1                                      0 65001 i
+  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
+* e10.1.4.0/24        10.0.13.1                          80          0 65001 i
+
+```
+
+각 `ISP`에서 `customer`에게 받은 광고를 확인한 결과 `ISP1`에서는 5개의 프리픽스 중 `ISP`에서 허용한 대역이 아닌 10.2.0.0/24을 제외한 모든 프리픽스에 대한 광고를 수신하였다. `ISP2`는 10.1.3.0/24까지 제외한 3개의 프리픽스에 대한 광고를 수신한 것을 확인할 수 있다.
+위에서 `customer`는 `ISP2`에게 `ISP1`에게서 받은 203.0.113.0/24를 광고했지만 `ISP2`는 `customer`에게서 받은 203.0.113.0/24 광고의 path에 `65001 65000 65200` 자신의 AS 번호가 붙어있기 때문에 eBGP 루프방지 메커니즘에 의해서 `customer`에게 받은 광고는 폐기 처리된다.
+
+
+
+
+<br>
+
+
 ## ISP에서 태그에 따라 적용된 정책 확인
 
 ```java
@@ -503,9 +550,6 @@ Network Next Hop Metric LocPrf Weight Path
 
 
 --------------------------------------------------------------------------------------------------------------
-
-```
-
 
 
 ISP2# show ip bgp 10.1.3.0
@@ -556,7 +600,7 @@ Path-id 1 advertised to peers:
 10.0.2.2 10.0.25.2
 ```
 
-`ISP1`에서는 666 태그가 적용된 10.1.2.0/24의 Next-Hop이 블랙홀 더미 IP인 192.0.2.1(Null0)로 변경되어 라우팅 테이블(*via 192.0.2.1)에 정상 등록되었으며, 해당 블랙홀 경로를 `ISP2`와의 iBGP 광고 테이블로도 동일하게 전파하여 백본 단에서 트래픽이 즉시 폐기되도록 반영되었다.
+`ISP1`에서는 666 태그가 적용된 10.1.2.0/24의 Next-Hop이 블랙홀 더미 IP인 192.0.2.1(Null0)로 변경되어 라우팅 테이블(*via 192.0.2.1)에 정상 등록되었으며, 해당 블랙홀 경로를 `ISP2`와의 iBGP 광고 테이블로도 동일하게 전파하여 백본 단에서 트래픽이 즉시 폐기되도록 적용되었다.
 
 `ISP2`에서는 `ISP1`로부터 iBGP를 통해 수신한 10.1.3.0/24에 no-export 태그가 유지되면서 advertised to peers 항목이 제외되어 외부 `UPSTREAM`으로의 재광고가 차단되었다. 또한 10.1.4.0/24는 customer 직결 경로가 65000:80 정책에 의해 localpref 80으로 낮아지며 탈락하고, localpref 100을 유지한 ISP1 경유 iBGP 경로가 **best path**로 선출되어 주 회선 우선 처리가 정상 적용되었다.
 
@@ -564,30 +608,12 @@ Path-id 1 advertised to peers:
 <br>
 
 
-## ISP1/ISP2 받은 광고 확인 
+## ISP -> UPSTREAM 광고 테이블 확인 
 
 ```java
-ISP1# show ip bgp neighbors 10.0.12.1 routes 
+ISP2# show ip bgp neighbors 10.0.24.2 advertised-routes 
 
-Peer 10.0.12.1 routes for address family IPv4 Unicast:
-BGP table version is 16, Local Router ID is 10.255.0.2
-Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
-Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
-njected
-Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
-est2
-
-   Network            Next Hop            Metric     LocPrf     Weight Path
-*>e10.1.0.0/24        10.0.12.1                                      0 65001 i
-  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
-*>e10.1.3.0/24        10.0.12.1                                      0 65001 i
-*>e10.1.4.0/24        10.0.12.1                                      0 65001 i
-
-------------------------------------------------------------------------------------------------------------------------------
-
-ISP2# show ip bgp neighbors 10.0.13.1 routes 
-
-Peer 10.0.13.1 routes for address family IPv4 Unicast:
+Peer 10.0.24.2 routes for address family IPv4 Unicast:
 BGP table version is 25, Local Router ID is 10.255.0.3
 Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
 Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
@@ -597,15 +623,26 @@ est2
 
    Network            Next Hop            Metric     LocPrf     Weight Path
 *>e10.1.0.0/24        10.0.13.1                                      0 65001 i
-  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
-* e10.1.4.0/24        10.0.13.1                          80          0 65001 i
+*>i10.1.4.0/24        10.0.23.1                         100          0 65001 i
 
+-------------------------------------------------------------------------------------------------------------
+
+ISP2# show ip bgp neighbors 10.0.25.2 advertised-routes 
+
+Peer 10.0.25.2 routes for address family IPv4 Unicast:
+BGP table version is 25, Local Router ID is 10.255.0.3
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>e10.1.0.0/24        10.0.13.1                                      0 65001 i
+*>i10.1.4.0/24        10.0.23.1                         100          0 65001 i
 ```
 
-각 `ISP`에서 `customer`에게 받은 광고를 확인한 결과 `ISP1`에서는 5개의 프리픽스 중 `ISP`에서 허용한 대역이 아닌 10.2.0.0/24을 제외한 모든 프리픽스에 대한 광고를 수신하였다. `ISP2`는 10.1.3.0/24까지 제외한 3개의 프리픽스에 대한 광고를 수신한 것을 확인할 수 있다.
-위에서 `customer`는 `ISP2`에게 `ISP1`에게서 받은 203.0.113.0/24를 광고했지만 `ISP2`는 `customer`에게서 받은 203.0.113.0/24 광고의 path에 `65001 65000 65200` 자신의 AS 번호가 붙어있기 때문에 eBGP 루프방지 메커니즘에 의해서 `customer`에게 받은 광고는 폐기 처리된다.
-
-
+`ISP2`에서는 블랙홀 처리된 10.1.2.0/24와 no-export 커뮤니티로 외부 eBGP 전파가 제한된 10.1.3.0/24를 제외하고, 정상 고객사 대역인 10.1.0.0/24와 10.1.4.0/24만 각 `UPSTREAM`으로 광고되고 있다. 또한 기존에는 `ISP2`가 `UPSTREAM1`로부터 수신한 경로를 `UPSTREAM2`로 재광고하는 문제가 있었으나, `ISP2`에서 수신하는 `UPSTREAM` 광고에 **300** 태그를 적용하고 `UPSTREAM` 아웃바운드 정책으로 내부 식별 태그인 100이 적용된 프리픽스만 전달되도록 제한함으로써 `UPSTREAM` 간 경로 재전파를 원천 차단하였다. 
 
 
 <br>
