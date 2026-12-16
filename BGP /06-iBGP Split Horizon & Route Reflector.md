@@ -9,7 +9,7 @@
 
 <br>
 
-BGP는 이웃에게 받은 광고로 **best path**를 선정하고, 이를 또 다른 이웃에게 모두 전파한다. 이때 광고가 네트워크를 한 바퀴 돌아 출발지로 되돌아오면 문제가 생기므로, BGP에는 이를 막는 장치가 있다.
+BGP는 이웃에게 받은 광고로 **best path**를 선정하고, 이를 또 다른 이웃에게 모두 전파한다. 이때 광고가 네트워크를 한 바퀴 돌아 출발지로 되돌아오면 문제가 생기므로, BGP에는 이를 막는 장치가 존재한다.
 
 | 피어 종류 | 루프 방지 장치 |
 |---|---|
@@ -63,7 +63,7 @@ Spine, Leaf 스위치 각 2대를 iBGP(65000)로 구성하였다. `Leaf_1`에서
 
 ## 2. 테스트 시나리오
 
-> -  각 Spine 스위치에서 `192.168.10.0/24` 광고를 수신했는지 확인, 이를 Leaf_2에 전달하는지 확인.
+> -  각 `Spine` 스위치에서 `192.168.10.0/24` 광고를 수신했는지 확인, 이를 `Leaf_2`에 전달하는지 확인.
 
 
 <br>
@@ -290,7 +290,7 @@ est2
 *>i192.168.10.0/24    10.0.0.11                         100          0 i
 ```
 
-`Spine`에서 확인 결과  `10.0.0.11`에서 받은 `192.168.10.0/24` 광고를 받고있는 것을 확인할 수 있다.
+`Spine`에서 확인 결과 `10.0.0.11(Leaf_1)`에서 받은 `192.168.10.0/24` 광고를 받고있는 것을 확인할 수 있다.
 
 <br>
 
@@ -327,213 +327,26 @@ est2
 
 ```
 
-`Spine`에서 확인 결과 `Leaf_1`에게 광고 받은 `192.168.10.0/24`에 대해서 다른 이웃인 `Leaf_2`에게 다시 광고를 하지 않고 있는 것을 확인 할 수 있다. Spine과 Leaf는 모두 iBGP로 구성되어있기 때문에 **iBGP Split Horizon** 규칙에 따라서 `Spine`은 `Leaf_1`에게 받은 광고를 `Leaf_2`에게 전달하지 않는다.
+`Spine`에서 확인 결과 `Leaf_1`에게 광고 받은 `192.168.10.0/24`에 대해서 다른 이웃인 `Leaf_2`에게 다시 광고를 하지 않고 있는 것을 확인 할 수 있다. `Spine`과 `Leaf`는 모두 iBGP로 구성되어있기 때문에 **iBGP Split Horizon** 규칙에 따라서 `Spine`은 `Leaf_1`에게 받은 광고를 `Leaf_2`에게 전달하지 않는다.
 
 <br>
 
 
-## ISP에서 태그에 따라 적용된 정책 확인
+## Route Reflector
 
-```java
+## 개요
 
-ISP1# show ip route 10.1.2.0
-IP Route Table for VRF "default"
-'*' denotes best ucast next-hop
-'**' denotes best mcast next-hop
-'[x/y]' denotes [preference/metric]
-'%<string>' in via output denotes VRF <string>
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/e30b4ff7-5861-4dd4-857b-bcb41c303975" />
 
+이전에서 iBGP는 같은 AS 내에서 광고를 전달할 때 `AS_PATH`가 변하지 않아 AS 번호로 루프를 감지할 수 없고, 그렇게 때문에 iBGP에게 받은 광고를 다른 iBGP 이웃에게 광고하지 않는 **Split Horizon** 규칙을 적용하여 루프를 차단하는 것을 확인하였다. 하지만 이 규칙이 적용되면 특정 라우터는 일부 피어의 프리픽스 정보를 가지지 못한다. 이를 해결하기 위해서 `AS_PATH`가 변하지 않는 iBGP 내에서 광고를 전달할 때 별도의 식별자를 붙여서 전달하는 **Route Reflector**를 사용한다.
 
-10.1.2.0/24, ubest/mbest: 1/0
-*via 192.0.2.1, [20/0], 00:05:19, bgp-65000, external, tag 65001
 
-
-
-
-
-ISP1# show ip bgp neighbors 10.0.23.2 advertised-routes
-
-
-
-Peer 10.0.23.2 routes for address family IPv4 Unicast:
-BGP table version is 18, Local Router ID is 10.255.0.2
-Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
-Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
-njected
-
-Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - best2
-
-
-
-Network Next Hop Metric LocPrf Weight Path
-*>e10.1.0.0/24 10.0.12.1 0 65001 i
-*>e10.1.2.0/24 192.0.2.1 0 65001 ?
-*>e10.1.3.0/24 10.0.12.1 0 65001 i
-*>e10.1.4.0/24 10.0.12.1 0 65001 i
-
-
-
---------------------------------------------------------------------------------------------------------------
-
-
-ISP2# show ip bgp 10.1.3.0
-BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 10.1.3.0/24, version 19
-Paths: (1 available, best #1)
-Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib route, is in HW
-
-
-
-Advertised path-id 1
-Path type: internal, path is valid, is best path, no labeled nexthop, in rib
-AS-Path: 65001 , path sourced external to AS
-10.0.23.1 (metric 0) from 10.0.23.1 (10.255.0.2)
-Origin IGP, MED not set, localpref 100, weight 0
-Community: 65000:100 no-export
-
-
-
-
-
-ISP2# show ip bgp 10.1.4.0/24
-BGP routing table information for VRF default, address family IPv4 Unicast
-BGP routing table entry for 10.1.4.0/24, version 18
-Paths: (2 available, best #1)
-Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib route, is in HW
-
-
-
-Advertised path-id 1
-Path type: internal, path is valid, is best path, no labeled nexthop, in rib
-AS-Path: 65001 , path sourced external to AS
-10.0.23.1 (metric 0) from 10.0.23.1 (10.255.0.2)
-Origin IGP, MED not set, localpref 100, weight 0
-Community: 65000:100
-
-
-
-Path type: external, path is valid, not best reason: Local Preference, no labe
-led nexthop
-AS-Path: 65001 , path sourced external to AS
-10.0.13.1 (metric 0) from 10.0.13.1 (10.255.0.1)
-Origin IGP, MED not set, localpref 80, weight 0
-Community: 65000:80 65000:100
-
-
-Path-id 1 advertised to peers:
-10.0.2.2 10.0.25.2
-```
-
-`ISP1`에서는 666 태그가 적용된 10.1.2.0/24의 Next-Hop이 블랙홀 더미 IP인 192.0.2.1(Null0)로 변경되어 라우팅 테이블(*via 192.0.2.1)에 정상 등록되었으며, 해당 블랙홀 경로를 `ISP2`와의 iBGP 광고 테이블로도 동일하게 전파하여 백본 단에서 트래픽이 즉시 폐기되도록 적용되었다.
-
-`ISP2`에서는 `ISP1`로부터 iBGP를 통해 수신한 10.1.3.0/24에 no-export 태그가 유지되면서 advertised to peers 항목이 제외되어 외부 `UPSTREAM`으로의 재광고가 차단되었다. 또한 10.1.4.0/24는 customer 직결 경로가 65000:80 정책에 의해 localpref 80으로 낮아지며 탈락하고, localpref 100을 유지한 ISP1 경유 iBGP 경로가 **best path**로 선출되어 주 회선 우선 처리가 정상 적용되었다.
-
-
-<br>
-
-
-## ISP -> UPSTREAM 광고 테이블 확인 
-
-```java
-ISP2# show ip bgp neighbors 10.0.24.2 advertised-routes 
-
-Peer 10.0.24.2 routes for address family IPv4 Unicast:
-BGP table version is 25, Local Router ID is 10.255.0.3
-Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
-Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
-njected
-Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
-est2
-
-   Network            Next Hop            Metric     LocPrf     Weight Path
-*>e10.1.0.0/24        10.0.13.1                                      0 65001 i
-*>i10.1.4.0/24        10.0.23.1                         100          0 65001 i
-
--------------------------------------------------------------------------------------------------------------
-
-ISP2# show ip bgp neighbors 10.0.25.2 advertised-routes 
-
-Peer 10.0.25.2 routes for address family IPv4 Unicast:
-BGP table version is 25, Local Router ID is 10.255.0.3
-Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
-Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
-njected
-Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
-est2
-
-   Network            Next Hop            Metric     LocPrf     Weight Path
-*>e10.1.0.0/24        10.0.13.1                                      0 65001 i
-*>i10.1.4.0/24        10.0.23.1                         100          0 65001 i
-```
-
-`ISP2`에서는 블랙홀 처리된 10.1.2.0/24와 no-export 커뮤니티로 외부 eBGP 전파가 제한된 10.1.3.0/24를 제외하고, 정상 고객사 대역인 10.1.0.0/24와 10.1.4.0/24만 각 `UPSTREAM`으로 광고되고 있다. 또한 기존에는 `ISP2`가 `UPSTREAM1`로부터 수신한 경로를 `UPSTREAM2`로 재광고하는 문제가 있었으나, `ISP2`에서 수신하는 `UPSTREAM` 광고에 **300** 태그를 적용하고 `UPSTREAM` 아웃바운드 정책으로 내부 식별 태그인 100이 적용된 프리픽스만 전달되도록 제한함으로써 `UPSTREAM` 간 경로 재전파를 원천 차단하였다. 
-
-
-<br>
-
-## UPSTREAM 라우팅 테이블 및 통신 확인
-
-```java
-UPSTREAM1#show ip route bgp
-
-VRF: default
-Codes: C - connected, S - static, K - kernel, 
-       O - OSPF, IA - OSPF inter area, E1 - OSPF external type 1,
-       E2 - OSPF external type 2, N1 - OSPF NSSA external type 1,
-       N2 - OSPF NSSA external type2, B - Other BGP Routes,
-       B I - iBGP, B E - eBGP, R - RIP, I L1 - IS-IS level 1,
-       I L2 - IS-IS level 2, O3 - OSPFv3, A B - BGP Aggregate,
-       A O - OSPF Summary, NG - Nexthop Group Static Route,
-       V - VXLAN Control Service, M - Martian,
-       DH - DHCP client installed default route,
-       DP - Dynamic Policy Route, L - VRF Leaked,
-       G  - gRIBI, RC - Route Cache Route
-
- B E      10.1.0.0/24 [200/0] via 10.0.24.1, Ethernet1
- B E      10.1.4.0/24 [200/0] via 10.0.24.1, Ethernet1
-
---------------------------------------------------------------------------------------------------------------
-
-UPSTREAM2#show ip route bgp 
-
-VRF: default
-Codes: C - connected, S - static, K - kernel, 
-       O - OSPF, IA - OSPF inter area, E1 - OSPF external type 1,
-       E2 - OSPF external type 2, N1 - OSPF NSSA external type 1,
-       N2 - OSPF NSSA external type2, B - Other BGP Routes,
-       B I - iBGP, B E - eBGP, R - RIP, I L1 - IS-IS level 1,
-       I L2 - IS-IS level 2, O3 - OSPFv3, A B - BGP Aggregate,
-       A O - OSPF Summary, NG - Nexthop Group Static Route,
-       V - VXLAN Control Service, M - Martian,
-       DH - DHCP client installed default route,
-       DP - Dynamic Policy Route, L - VRF Leaked,
-       G  - gRIBI, RC - Route Cache Route
-
- B E      10.1.0.0/24 [200/0] via 10.0.25.1, Ethernet1
- B E      10.1.4.0/24 [200/0] via 10.0.25.1, Ethernet1
-
-```
-
-<br>
-
-각 `UPSTREAM`의 라우팅 테이블에는 최종으로 별도의 정책이 없었던 10.1.0.0/24와 `ISP2`에서 locapref 80을 설정하는 정책이 적용된 10.1.4.0/24가 `UPSTREAM`으로 광고되어 라우팅 테이블에 등록 되엇다. 
-
-<br>
-
-```java
-UPSTREAM1#traceroute 10.1.0.1 source 203.0.113.1
-traceroute to 10.1.0.1 (10.1.0.1), 30 hops max, 60 byte packets
- 1  10.0.24.1 (10.0.24.1)  35.318 ms  40.471 ms  49.258 ms
- 2  10.1.0.1 (10.1.0.1)  61.578 ms  71.632 ms  79.267 ms
-
-UPSTREAM1#traceroute 10.1.4.1 source 203.0.113.1
-traceroute to 10.1.4.1 (10.1.4.1), 30 hops max, 60 byte packets
- 1  10.0.24.1 (10.0.24.1)  31.441 ms  35.775 ms  40.047 ms
- 2  10.0.23.1 (10.0.23.1)  46.949 ms  53.088 ms  59.969 ms
- 3  10.1.4.1 (10.1.4.1)  69.942 ms  76.503 ms  82.423 ms
-```
-
- `ISP2`에서 203.0.113.0/24의 **best path**로 설정된 `UPSTREAM1`에서 customer 내부로 통신결과 
+### 역할 구분 
+| 역할 | 대상 | 설명 |
+|---|---|---|
+| **Route Reflector (RR)** | `Spine` | iBGP로 학습한 경로를 다른 iBGP 피어에게 반사(reflect)해 주는 라우터. Split Horizon의 예외를 허용하며, RR 관련 설정은 이 장비에만 들어간다. |
+| **Client** | `Leaf_1`, `Leaf_2` | RR과만 iBGP 세션을 맺는 라우터. 자신이 클라이언트인지 알 필요 없이 일반 iBGP 피어처럼 동작하며, 다른 Client와 직접 피어링하지 않아도 RR을 통해 경로를 학습한다. |
+| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어. 이 구성에서는 사용하지 않는다. |
 
 
 <br>
