@@ -276,12 +276,6 @@ est2
 
 ------------------------------------------------------------------------------------------------------------------------------
 
-Spine_2# show ip bgp 10.0.0.11 ro
-                               ^
-% Invalid ip address at '^' marker.
-Spine_2# show ip bgp neighbors 10.0.0.11 rotue
-                                           ^
-% Invalid command at '^' marker.
 Spine_2# show ip bgp neighbors 10.0.0.11 routes 
 
 Peer 10.0.0.11 routes for address family IPv4 Unicast:
@@ -301,13 +295,13 @@ est2
 <br>
 
 
-## ISP1/ISP2 받은 광고 확인 
+## Spine -> Leaf_2로 광고를 전달하는지 확인
 
 ```java
-ISP1# show ip bgp neighbors 10.0.12.1 routes 
+Spine_1# show ip bgp neighbors 10.0.0.12 advertised-routes 
 
-Peer 10.0.12.1 routes for address family IPv4 Unicast:
-BGP table version is 16, Local Router ID is 10.255.0.2
+Peer 10.0.0.12 routes for address family IPv4 Unicast:
+BGP table version is 18, Local Router ID is 10.0.0.1
 Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
 Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
 njected
@@ -315,17 +309,14 @@ Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
 est2
 
    Network            Next Hop            Metric     LocPrf     Weight Path
-*>e10.1.0.0/24        10.0.12.1                                      0 65001 i
-  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
-*>e10.1.3.0/24        10.0.12.1                                      0 65001 i
-*>e10.1.4.0/24        10.0.12.1                                      0 65001 i
+
 
 ------------------------------------------------------------------------------------------------------------------------------
 
-ISP2# show ip bgp neighbors 10.0.13.1 routes 
+Spine_2# show ip bgp neighbors 10.0.0.12 advertised-routes 
 
-Peer 10.0.13.1 routes for address family IPv4 Unicast:
-BGP table version is 25, Local Router ID is 10.255.0.3
+Peer 10.0.0.12 routes for address family IPv4 Unicast:
+BGP table version is 13, Local Router ID is 10.0.0.2
 Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
 Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
 njected
@@ -333,17 +324,10 @@ Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
 est2
 
    Network            Next Hop            Metric     LocPrf     Weight Path
-*>e10.1.0.0/24        10.0.13.1                                      0 65001 i
-  e10.1.2.0/24        192.0.2.1                                      0 65001 ?
-* e10.1.4.0/24        10.0.13.1                          80          0 65001 i
 
 ```
 
-각 `ISP`에서 `customer`에게 받은 광고를 확인한 결과 `ISP1`에서는 5개의 프리픽스 중 `ISP`에서 허용한 대역이 아닌 10.2.0.0/24을 제외한 모든 프리픽스에 대한 광고를 수신하였다. `ISP2`는 10.1.3.0/24까지 제외한 3개의 프리픽스에 대한 광고를 수신한 것을 확인할 수 있다.
-위에서 `customer`는 `ISP2`에게 `ISP1`에게서 받은 203.0.113.0/24를 광고했지만 `ISP2`는 `customer`에게서 받은 203.0.113.0/24 광고의 path에 `65001 65000 65200` 자신의 AS 번호가 붙어있기 때문에 eBGP 루프방지 메커니즘에 의해서 `customer`에게 받은 광고는 폐기 처리된다.
-
-
-
+`Spine`에서 확인 결과 `Leaf_1`에게 광고 받은 `192.168.10.0/24`에 대해서 다른 이웃인 `Leaf_2`에게 다시 광고를 하지 않고 있는 것을 확인 할 수 있다. Spine과 Leaf는 모두 iBGP로 구성되어있기 때문에 **iBGP Split Horizon** 규칙에 따라서 `Spine`은 `Leaf_1`에게 받은 광고를 `Leaf_2`에게 전달하지 않는다.
 
 <br>
 
