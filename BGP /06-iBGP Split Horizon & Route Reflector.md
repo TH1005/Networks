@@ -109,7 +109,7 @@ router bgp 65000
 ```
 
 ### Config 요약
-
+ospf로 모든 스위치끼리 루프백과 인터페이스 ip를 광고하여 라우팅 정보를 교환하고 루프백끼리 통신이 가능하도록 설정 후, iBGP 피어링을 루프백으로 맺도록 하였다.
 
 </details>
 
@@ -153,7 +153,7 @@ router bgp 65000
 ```
 
 ### Config 요약
-
+`Spine_1` 과 동일 
 
 </details>
 
@@ -203,7 +203,7 @@ router bgp 65000
 ```
 
 ### Config 요약
-
+`Spine`과 동일하게 ospf와 iBGP 세션을 맺은 후, 192.168.10.0/24을 광고한다.
 
 </details>
 
@@ -250,6 +250,9 @@ router bgp 65000
     update-source loopback0
     address-family ipv4 unicast
 ```
+
+## Config 요약
+`Leaf_1`과 동일하게 ospf와 iBGP 세션을 맺은 후, 192.168.20.0/24을 광고한다.
 
 </details>
 
@@ -361,5 +364,112 @@ est2
 
 <img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/e30b4ff7-5861-4dd4-857b-bcb41c303975" />
 
+**사용 장비 : CISCO vNXOS(Spine_1, Spine_2, Leaf_1, Leaf_2)**
 
+
+<br>
+
+## 테스트 시나리오
+
+> -  `Leaf_2`스위치에서 `192.168.20.0/24`를 광고하고 `Leaf_1`에서 이 광고가 수렴되는지 확인
+
+
+<br>
+
+## 테스트
+
+### Spine_1 (AS65000)
+<details>
+   <summary></summary>
+   
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.1.1.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.2.1.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface loopback0
+  ip address 10.0.0.1/32
+  ip router ospf 1 area 0.0.0.0
+
+router ospf 1
+  router-id 10.0.0.1
+router bgp 65000
+  router-id 10.0.0.1
+  neighbor 10.0.0.11
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+      route-reflector-client
+  neighbor 10.0.0.12
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+      route-reflector-client
+!
+```
+
+### Config 요약
+기존 iBGP만 맺어놓은 상태에서 각 iBGP 피어인 `Leaf_1`과 `Leaf_2`를 Client로 지정해주었다.
+
+
+</details>
+
+---
+
+### Spine_2 Config (AS65000)
+<details>
+   <summary></summary>
+
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.1.2.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.2.2.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface loopback0
+  ip address 10.0.0.2/32
+  ip router ospf 1 area 0.0.0.0
+!
+router ospf 1
+  router-id 10.0.0.2
+router bgp 65000
+  router-id 10.0.0.2
+  neighbor 10.0.0.11
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+      route-reflector-client
+  neighbor 10.0.0.12
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+      route-reflector-client
+
+```
+
+### Config 요약
+동일하게 각 iBGP 피어인 `Leaf_1`과 `Leaf_2`를 Client로 지정해주었다.
+
+</details>
+
+---
 
