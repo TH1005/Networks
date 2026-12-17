@@ -50,7 +50,7 @@ iBGP에서 **AS_PATH** 검사 대신 **Split Horizon**을 쓰는 이유는, 같�
 
 <br>
 
-## 1. 테스트 구성도
+## 테스트 구성도
 <img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/a74175c6-decf-4f8a-b826-29e2bd6e4711" />
 
 Spine, Leaf 스위치 각 2대를 iBGP(65000)로 구성하였다. `Leaf_1`에서는 `192.168.10.0/24`을 광고 하고 있다. 이 광고가 `Leaf_2`에게 전달되는지 확인할 것이다.
@@ -61,14 +61,14 @@ Spine, Leaf 스위치 각 2대를 iBGP(65000)로 구성하였다. `Leaf_1`에서
 
 <br>
 
-## 2. 테스트 시나리오
+## 테스트 시나리오
 
 > -  각 `Spine` 스위치에서 `192.168.10.0/24` 광고를 수신했는지 확인, 이를 `Leaf_2`에 전달하는지 확인.
 
 
 <br>
 
-## 3. 테스트
+## 테스트
 
 ### Spine_1 (AS65000)
 <details>
@@ -336,20 +336,24 @@ est2
 
 ## 개요
 
-<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/e30b4ff7-5861-4dd4-857b-bcb41c303975" />
-
 이전에서 iBGP는 같은 AS 내에서 광고를 전달할 때 `AS_PATH`가 변하지 않아 AS 번호로 루프를 감지할 수 없고, 그렇게 때문에 iBGP에게 받은 광고를 다른 iBGP 이웃에게 광고하지 않는 **Split Horizon** 규칙을 적용하여 루프를 차단하는 것을 확인하였다. 하지만 이 규칙이 적용되면 특정 라우터는 일부 피어의 프리픽스 정보를 가지지 못한다. 이를 해결하기 위해서 `AS_PATH`가 변하지 않는 iBGP 내에서 광고를 전달할 때 별도의 식별자를 붙여서 전달하는 **Route Reflector**를 사용한다.
 
 
 ### 역할 구분 
 | 역할 | 대상 | 설명 |
 |---|---|---|
-| **Route Reflector (RR)** | `Spine` | iBGP로 학습한 경로를 다른 iBGP 피어에게 반사(reflect)해 주는 라우터. Split Horizon의 예외를 허용하며, RR 관련 설정은 이 장비에만 들어간다. |
+| **Route Reflector (RR)** | `Spine` | iBGP로 전달 받은 광고를 다른 iBGP 피어에게 반사(reflect)해 주는 라우터. Split Horizon의 예외를 허용하며, RR 관련 설정은 이 장비에만 들어간다. |
 | **Client** | `Leaf_1`, `Leaf_2` | RR과만 iBGP 세션을 맺는 라우터. 자신이 클라이언트인지 알 필요 없이 일반 iBGP 피어처럼 동작하며, 다른 Client와 직접 피어링하지 않아도 RR을 통해 경로를 학습한다. |
-| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어. 이 구성에서는 사용하지 않는다. |
+| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어. Reflector가 광고를 반사하지 않는다. |
+**Client와 Non-Client는 Reflector에서 BGP neighbor에게 설정을 하는것이다. Client에서는 별도의 설정이 필요없다.**
 
+### 동작 
 
 <br>
+
+## 테스트 구성도.
+
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/e30b4ff7-5861-4dd4-857b-bcb41c303975" />
 
 
 
