@@ -346,8 +346,8 @@ est2
 | 역할 | 대상 | 설명 |
 |---|---|---|
 | **Route Reflector (RR)** | `Spine` | iBGP로 전달 받은 광고를 다른 iBGP 피어에게 반사(reflect)해 주는 라우터. Split Horizon의 예외를 허용하며, RR 관련 설정은 이 장비에만 들어간다. |
-| **Client** | `Leaf_1`, `Leaf_2` | RR과만 iBGP 세션을 맺는 라우터. 자신이 클라이언트인지 알 필요 없이 일반 iBGP 피어처럼 동작하며, 다른 Client와 직접 피어링하지 않아도 RR을 통해 경로를 학습한다. |
-| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어의 광고는 Reflector가 반사하지 않는다. |
+| **Client** | `Leaf_1`, `Leaf_2` | RR과만 iBGP 세션을 맺는 라우터. 자신이 Client인지 알 필요 없이 일반 iBGP 피어처럼 동작하며, 다른 Client와 직접 피어링하지 않아도 RR을 통해 경로를 학습한다. |
+| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어. Non-client로부터 받은 광고는 Client에게는 반사하지만, 다른 Non-client에게는 반사하지 않는다. |
 
 **Client와 Non-Client는 Reflector에서 BGP neighbor에게 설정을 하는것이다. Client에서는 별도의 설정이 필요없다.**
 
@@ -472,4 +472,54 @@ router bgp 65000
 </details>
 
 ---
+
+
+## Spine에서 광고 테이블 확인 및 Leaf_1 라우팅 테이블 확인 
+```java
+Spine_1# show ip bgp neighbors 10.0.0.11 advertised-routes 
+
+Peer 10.0.0.11 routes for address family IPv4 Unicast:
+BGP table version is 39, Local Router ID is 10.0.0.1
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>i192.168.20.0/24    10.0.0.12                         100          0 i
+
+--------------------------------------------------------------------------------------------------------------------------
+
+Spine_2# show ip bgp nei 10.0.0.11 advertised-routes 
+
+Peer 10.0.0.11 routes for address family IPv4 Unicast:
+BGP table version is 43, Local Router ID is 10.0.0.2
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>i192.168.20.0/24    10.0.0.12                         100          0 i
+
+-------------------------------------------------------------------------------------------------------------------------
+
+Leaf_1# show ip route 192.168.20.0/24
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
+
+192.168.20.0/24, ubest/mbest: 1/0
+    *via 10.0.0.12, [200/0], 08:10:10, bgp-65000, internal, tag 65000
+
+```
+
+`Spine_1`과 `Spine_2`에서 `Leaf_1`에게 보내는 광고 확인 결과 `Leaf_2`의 `192.168.20.0/24` 프리픽스를 광고하고 있으며, `Leaf_1`에서도 `192.168.20.0/24`에 대한 Next-hop을 `10.0.0.12(Leaf_2)`로 기록되어 있다.
+
+
+
 
