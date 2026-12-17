@@ -344,10 +344,16 @@ est2
 |---|---|---|
 | **Route Reflector (RR)** | `Spine` | iBGP로 전달 받은 광고를 다른 iBGP 피어에게 반사(reflect)해 주는 라우터. Split Horizon의 예외를 허용하며, RR 관련 설정은 이 장비에만 들어간다. |
 | **Client** | `Leaf_1`, `Leaf_2` | RR과만 iBGP 세션을 맺는 라우터. 자신이 클라이언트인지 알 필요 없이 일반 iBGP 피어처럼 동작하며, 다른 Client와 직접 피어링하지 않아도 RR을 통해 경로를 학습한다. |
-| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어. Reflector가 광고를 반사하지 않는다. |
+| **Non-Client** | (해당 없음) | RR의 클라이언트로 지정되지 않은 일반 iBGP 피어의 광고는 Reflector가 반사하지 않는다. |
+
 **Client와 Non-Client는 Reflector에서 BGP neighbor에게 설정을 하는것이다. Client에서는 별도의 설정이 필요없다.**
 
-### 동작 
+### RR (Route Reflector) 동작
+- Client가 RR에게 자신의 프리픽스를 광고.
+- RR이 광고를 수신하고 반사할 때, `ORIGINATOR_ID`(최초 광고 송신 이웃의 Router-ID)와 `CLUSTER_LIST`(반사하는 RR 자신의 Cluster ID, 기본값: Router-ID)를 기록한다. (`CLUSTER_LIST`는 eBGP `AS_PATH`처럼 반사하며 지나온 모든 RR의 Cluster ID를 누적 기록)
+- RR은 기록을 마친 후 `route-reflector-client`로 설정된 이웃, Non-client(일반 iBGP 이웃), eBGP 피어 모두에게 광고를 전달한다. (IGP 등 별도 라우팅이 없어 Next-Hop 도달성이 없다면 RR에서 `next-hop-self all` 설정 필요)
+- Client가 광고를 수신했을 때, `ORIGINATOR_ID`가 자신의 Router-ID와 같다면 광고를 폐기한다. (RR 또한 광고를 받았을 때 `CLUSTER_LIST`에 자신의 Cluster ID가 이미 기록되어 있다면 폐기함)
+
 
 <br>
 
