@@ -362,7 +362,8 @@ est2
 
 ## 테스트 구성도.
 
-<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/e30b4ff7-5861-4dd4-857b-bcb41c303975" />
+<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/7331a5e5-080c-4ded-86c4-8b59a8c84bd5" />
+
 
 **사용 장비 : CISCO vNXOS(Spine_1, Spine_2, Leaf_1, Leaf_2)**
 
