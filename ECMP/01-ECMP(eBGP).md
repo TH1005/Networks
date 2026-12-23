@@ -53,8 +53,9 @@ ECMP는 특정 목적지로 가는 경로가 다수일 때, **경로비용이 �
 
 <br>
 
+## 테스트 
 
-## 테스트 구성도 
+### 테스트 구성도 
 
 <img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/f22b4e43-1419-4ca1-9b47-a3cd64d8c983" />
 
@@ -68,14 +69,14 @@ eBGP로 `Spine` 3대와 `Leaf` 2대 Full Mesh 구조로 구성하였다. `Leaf_1
 
 <br>
 
-## 테스트 시나리오
+### 테스트 시나리오
 > * ECMP 구성 후 `Client(172.20.10.0/24)`에서 WerServer(172.20.20.0/24)로 CURL요청 후 트래픽 분산 확인
 > * 해싱으로 선택되어 트래픽이 흐르는 포트에 장애를 발생 시켜 다른 경로로 우회하는지 확인
 > * BFD 적용 후 장애감지 테스트
 
+<br>
 
-
-## 테스트 
+### 장비 Config
 
 ### Spine_1 (AS65000)
 <details>
@@ -267,8 +268,95 @@ router bgp 65002
     address-family ipv4 unicast
 ```
 </details>
-
 ---
+
+### Leaf 스위치 bgp 테이블 확인_1
+```java
+Leaf_1# show ip bgp 
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP table version is 23, Local Router ID is 10.10.10.10
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>l172.20.10.0/24     0.0.0.0                           100      32768 i
+*|e172.20.20.0/24     10.1.3.0                                       0 65000 650
+02 i
+*|e                   10.1.5.0                                       0 65000 650
+02 i
+*>e                   10.1.1.0                                       0 65000 650
+02 i
+
+----------------------------------------------------------------------------------------------------------
+Leaf_2# show ip bgp
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP table version is 18, Local Router ID is 20.20.20.20
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*|e172.20.10.0/24     10.1.4.0                                       0 65000 650
+01 i
+*>e                   10.1.2.0                                       0 65000 650
+01 i
+*|e                   10.1.6.0                                       0 65000 650
+01 i
+*>l172.20.20.0/24     0.0.0.0                           100      32768 i
+```
+
+BGP 테이블 확인 결과 `Leaf_1`에서는 `172.20.20.0/24`프리픽스를 `10.1.1.0`, `10.1.3.0`, `10.1.5.0` 3개의 이웃에게 광고 받았고. `|`과 `*`로 표기되어 ECMP와 경로 활성화 상태임을 나타내고 있다. <br>
+`Leaf_2`도 동일하게 `172.20.10.0/24`프리픽스를 `10.1.2.0`, `10.1.4.0`, `10.1.6.0` 3개의 이웃에게 광고 받았으며, ECMP와 경로 활성화가 되어있다.
+
+
+
+### Leaf 스위치 bgp 테이블 확인_1
+```java
+Leaf_1# show ip bgp 
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP table version is 23, Local Router ID is 10.10.10.10
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*>l172.20.10.0/24     0.0.0.0                           100      32768 i
+*|e172.20.20.0/24     10.1.3.0                                       0 65000 650
+02 i
+*|e                   10.1.5.0                                       0 65000 650
+02 i
+*>e                   10.1.1.0                                       0 65000 650
+02 i
+
+----------------------------------------------------------------------------------------------------------
+Leaf_2# show ip bgp
+BGP routing table information for VRF default, address family IPv4 Unicast
+BGP table version is 18, Local Router ID is 20.20.20.20
+Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
+Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
+njected
+Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
+est2
+
+   Network            Next Hop            Metric     LocPrf     Weight Path
+*|e172.20.10.0/24     10.1.4.0                                       0 65000 650
+01 i
+*>e                   10.1.2.0                                       0 65000 650
+01 i
+*|e                   10.1.6.0                                       0 65000 650
+01 i
+*>l172.20.20.0/24     0.0.0.0                           100      32768 i
+```
+
+
+
 
 
 
