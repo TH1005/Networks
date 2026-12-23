@@ -51,6 +51,225 @@ ECMP는 특정 목적지로 가는 경로가 다수일 때, **경로비용이 �
 * 장애로 인해 이웃과 통신이 끊겼더라도 중간 장비의 장애나 상대 장비의 문제 등으로 로컬 인터페이스가 up 상태로 유지되는 경우, BGP Hold Time(기본 180초) 만료까지 대기 했다가 경로를 철회(RIB/FIB 제거)하고 나머지 정상 경로로 트래픽을 포워딩한다.
 * 케이블이나 포트의 문제로 링크가 다운되었을 때는 BGP 홀드 타임 대기 없이 바로 다른 경로로 이어서 포워딩을 시작한다.
 
+<br>
+
+
+## 테스트 구성도 
+
+<img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/f22b4e43-1419-4ca1-9b47-a3cd64d8c983" />
+
+<details>
+   <summary>랩 구성</summary>
+  <img width="823" height="526" alt="image" src="https://github.com/user-attachments/assets/b2a2e697-f138-450b-ab79-f684109074f2" />
+</details>
+
+
+eBGP로 `Spine` 3대와 `Leaf` 2대 Full Mesh 구조로 구성하였다. `Leaf_1`에 위치한 클라이언트는 `Leaf_2`에 위치한 웹서버로 통신할 수 있는 경로를 3개로 구성했다. 
+
+<br>
+
+## 테스트 시나리오
+> * ECMP 구성 후 `Client(172.20.10.0/24)`에서 WerServer(172.20.20.0/24)로 CURL요청 후 트래픽 분산 확인
+> * 해싱으로 선택되어 트래픽이 흐르는 포트에 장애를 발생 시켜 다른 경로로 우회하는지 확인
+> * BFD 적용 후 장애감지 테스트
+
+
+
+## 테스트 
+
+### Spine_1 (AS65000)
+<details>
+   <summary></summary>
+   
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.1.1.0/31
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.1.2.0/31
+  no shutdown
+
+router bgp 65000
+  router-id 1.1.1.1
+  timers bgp 10 30
+  address-family ipv4 unicast
+    maximum-paths 3
+  neighbor 10.1.1.1
+    remote-as 65001
+    address-family ipv4 unicast
+  neighbor 10.1.2.1
+    remote-as 65002
+    address-family ipv4 unicast
+!
+```
+</details>
+
+---
+
+### Spine_2 Config (AS65000)
+<details>
+   <summary></summary>
+
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.1.3.0/31
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.1.4.0/31
+  no shutdown
+
+router bgp 65000
+  router-id 2.2.2.2
+  timers bgp 10 30
+  address-family ipv4 unicast
+    maximum-paths 3
+  neighbor 10.1.3.1
+    remote-as 65001
+    address-family ipv4 unicast
+  neighbor 10.1.4.1
+    remote-as 65002
+    address-family ipv4 unicast
+```
+
+</details>
+
+---
+
+### Spine_3 Config (AS65000)
+<details>
+   <summary></summary>
+
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.1.3.0/31
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.1.4.0/31
+  no shutdown
+
+router bgp 65000
+  router-id 2.2.2.2
+  timers bgp 10 30
+  address-family ipv4 unicast
+    maximum-paths 3
+  neighbor 10.1.3.1
+    remote-as 65001
+    address-family ipv4 unicast
+  neighbor 10.1.4.1
+    remote-as 65002
+    address-family ipv4 unicast
+```
+</details>
+
+---
+
+### Leaf_1 Config (AS65000)
+<details>
+   <summary></summary>
+   
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.1.1.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.1.2.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface loopback0
+  ip address 10.0.0.11/32
+  ip router ospf 1 area 0.0.0.0
+
+interface loopback1
+  ip address 192.168.10.1/24
+icam monitor scale
+
+router ospf 1
+  router-id 10.0.0.11
+router bgp 65000
+  router-id 10.0.0.11
+  address-family ipv4 unicast
+    network 192.168.10.0/24
+  neighbor 10.0.0.1
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+  neighbor 10.0.0.2
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+```
+
+### Config 요약
+`Spine`과 동일하게 ospf와 iBGP 세션을 맺은 후, 192.168.10.0/24을 광고한다.
+
+</details>
+
+---
+
+### Leaf_2 (AS65000)
+<details>
+   <summary></summary>
+
+```java
+interface Ethernet1/1
+  no switchport
+  ip address 10.2.1.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+
+interface Ethernet1/2
+  no switchport
+  ip address 10.2.2.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+  no shutdown
+!
+interface loopback0
+  ip address 10.0.0.12/32
+  ip router ospf 1 area 0.0.0.0
+
+interface loopback1
+  ip address 192.168.20.1/24
+
+router ospf 1
+  router-id 10.0.0.12
+router bgp 65000
+  router-id 10.0.0.12
+  address-family ipv4 unicast
+    network 192.168.20.0/24
+  neighbor 10.0.0.1
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+  neighbor 10.0.0.2
+    remote-as 65000
+    update-source loopback0
+    address-family ipv4 unicast
+```
+
+## Config 요약
+`Leaf_1`과 동일하게 ospf와 iBGP 세션을 맺은 후, 192.168.20.0/24을 광고한다.
+
+</details>
+
+---
 
 
 
