@@ -148,23 +148,23 @@ router bgp 65000
 ```java
 interface Ethernet1/1
   no switchport
-  ip address 10.1.3.0/31
+  ip address 10.1.5.0/31
   no shutdown
 
 interface Ethernet1/2
   no switchport
-  ip address 10.1.4.0/31
+  ip address 10.1.6.0/31
   no shutdown
 
 router bgp 65000
-  router-id 2.2.2.2
+  router-id 3.3.3.3
   timers bgp 10 30
   address-family ipv4 unicast
     maximum-paths 3
-  neighbor 10.1.3.1
+  neighbor 10.1.5.1
     remote-as 65001
     address-family ipv4 unicast
-  neighbor 10.1.4.1
+  neighbor 10.1.6.1
     remote-as 65002
     address-family ipv4 unicast
 ```
@@ -172,101 +172,100 @@ router bgp 65000
 
 ---
 
-### Leaf_1 Config (AS65000)
+### Leaf_1 Config (AS65001)
 <details>
    <summary></summary>
    
 ```java
+vlan 1,10
+
+interface Vlan10
+  no shutdown
+  ip address 172.20.10.254/24
+
 interface Ethernet1/1
   no switchport
-  ip address 10.1.1.0/31
-  ip ospf network point-to-point
-  ip router ospf 1 area 0.0.0.0
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.1.1/31
   no shutdown
 
 interface Ethernet1/2
   no switchport
-  ip address 10.1.2.0/31
-  ip ospf network point-to-point
-  ip router ospf 1 area 0.0.0.0
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.3.1/31
   no shutdown
 
-interface loopback0
-  ip address 10.0.0.11/32
-  ip router ospf 1 area 0.0.0.0
+interface Ethernet1/3
+  no switchport
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.5.1/31
+  no shutdown
 
-interface loopback1
-  ip address 192.168.10.1/24
-icam monitor scale
-
-router ospf 1
-  router-id 10.0.0.11
-router bgp 65000
-  router-id 10.0.0.11
+router bgp 65001
+  router-id 10.10.10.10
+  timers bgp 10 30
   address-family ipv4 unicast
-    network 192.168.10.0/24
-  neighbor 10.0.0.1
+    network 172.20.10.0/24
+    maximum-paths 3
+  neighbor 10.1.1.0
     remote-as 65000
-    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.0.0.2
+  neighbor 10.1.3.0
     remote-as 65000
-    update-source loopback0
+    address-family ipv4 unicast
+  neighbor 10.1.5.0
+    remote-as 65000
     address-family ipv4 unicast
 ```
-
-### Config 요약
-`Spine`과 동일하게 ospf와 iBGP 세션을 맺은 후, 192.168.10.0/24을 광고한다.
-
 </details>
 
 ---
 
-### Leaf_2 (AS65000)
+### Leaf_2 (AS65002)
 <details>
    <summary></summary>
 
 ```java
+vlan 1,20
+
+interface Vlan20
+  no shutdown
+  ip address 172.20.20.254/24
+
 interface Ethernet1/1
   no switchport
-  ip address 10.2.1.0/31
-  ip ospf network point-to-point
-  ip router ospf 1 area 0.0.0.0
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.2.1/31
   no shutdown
 
 interface Ethernet1/2
   no switchport
-  ip address 10.2.2.0/31
-  ip ospf network point-to-point
-  ip router ospf 1 area 0.0.0.0
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.4.1/31
+  no shutdown
+
+interface Ethernet1/3
+  no switchport
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.6.1/31
   no shutdown
 !
-interface loopback0
-  ip address 10.0.0.12/32
-  ip router ospf 1 area 0.0.0.0
-
-interface loopback1
-  ip address 192.168.20.1/24
-
-router ospf 1
-  router-id 10.0.0.12
-router bgp 65000
-  router-id 10.0.0.12
+router bgp 65002
+  router-id 20.20.20.20
+  timers bgp 10 30
   address-family ipv4 unicast
-    network 192.168.20.0/24
-  neighbor 10.0.0.1
+    network 172.20.20.0/24
+    maximum-paths 3
+  neighbor 10.1.2.0
     remote-as 65000
-    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.0.0.2
+  neighbor 10.1.4.0
     remote-as 65000
-    update-source loopback0
+    address-family ipv4 unicast
+  neighbor 10.1.6.0
+    remote-as 65000
     address-family ipv4 unicast
 ```
-
-## Config 요약
-`Leaf_1`과 동일하게 ospf와 iBGP 세션을 맺은 후, 192.168.20.0/24을 광고한다.
-
 </details>
 
 ---
