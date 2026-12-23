@@ -268,9 +268,10 @@ router bgp 65002
     address-family ipv4 unicast
 ```
 </details>
+
 ---
 
-### Leaf 스위치 bgp 테이블 확인_1
+### Leaf 스위치 bgp 테이블 확인 1
 ```java
 Leaf_1# show ip bgp 
 BGP routing table information for VRF default, address family IPv4 Unicast
@@ -315,46 +316,152 @@ BGP 테이블 확인 결과 `Leaf_1`에서는 `172.20.20.0/24`프리픽스를 `1
 
 
 
-### Leaf 스위치 bgp 테이블 확인_1
+### Leaf 스위치 bgp 테이블 확인 2
 ```java
-Leaf_1# show ip bgp 
+Leaf_1(config-if)# show ip bgp 172.20.20.0/24
 BGP routing table information for VRF default, address family IPv4 Unicast
-BGP table version is 23, Local Router ID is 10.10.10.10
-Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
-Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
-njected
-Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
-est2
+BGP routing table entry for 172.20.20.0/24, version 23
+Paths: (3 available, best #3)
+Flags: (0x8008001a) (high32 00000000) on xmit-list, is in urib, is best urib rou
+te, is in HW
+Multipath: eBGP
 
-   Network            Next Hop            Metric     LocPrf     Weight Path
-*>l172.20.10.0/24     0.0.0.0                           100      32768 i
-*|e172.20.20.0/24     10.1.3.0                                       0 65000 650
-02 i
-*|e                   10.1.5.0                                       0 65000 650
-02 i
-*>e                   10.1.1.0                                       0 65000 650
-02 i
+  Path type: external, path is valid, not best reason: newer EBGP path, multipat
+h, no labeled nexthop, in rib
+  AS-Path: 65000 65002 , path sourced external to AS
+    10.1.3.0 (metric 0) from 10.1.3.0 (2.2.2.2)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path type: external, path is valid, not best reason: Router Id, multipath, no 
+labeled nexthop, in rib
+  AS-Path: 65000 65002 , path sourced external to AS
+    10.1.5.0 (metric 0) from 10.1.5.0 (3.3.3.3)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65000 65002 , path sourced external to AS
+    10.1.1.0 (metric 0) from 10.1.1.0 (1.1.1.1)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path-id 1 not advertised to any peer
 
 ----------------------------------------------------------------------------------------------------------
-Leaf_2# show ip bgp
+Leaf_2# show ip bgp 172.20.10.0/24
 BGP routing table information for VRF default, address family IPv4 Unicast
-BGP table version is 18, Local Router ID is 20.20.20.20
-Status: s-suppressed, x-deleted, S-stale, d-dampened, h-history, *-valid, >-best
-Path type: i-internal, e-external, c-confed, l-local, a-aggregate, r-redist, I-i
-njected
-Origin codes: i - IGP, e - EGP, ? - incomplete, | - multipath, & - backup, 2 - b
-est2
+BGP routing table entry for 172.20.10.0/24, version 18
+Paths: (3 available, best #2)
+Flags: (0x08001a) (high32 00000000) on xmit-list, is in urib, is best urib route
+, is in HW
+Multipath: eBGP
 
-   Network            Next Hop            Metric     LocPrf     Weight Path
-*|e172.20.10.0/24     10.1.4.0                                       0 65000 650
-01 i
-*>e                   10.1.2.0                                       0 65000 650
-01 i
-*|e                   10.1.6.0                                       0 65000 650
-01 i
-*>l172.20.20.0/24     0.0.0.0                           100      32768 i
+  Path type: external, path is valid, not best reason: newer EBGP path, multipat
+h, no labeled nexthop, in rib
+  AS-Path: 65000 65001 , path sourced external to AS
+    10.1.4.0 (metric 0) from 10.1.4.0 (2.2.2.2)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Advertised path-id 1
+  Path type: external, path is valid, is best path, no labeled nexthop, in rib
+  AS-Path: 65000 65001 , path sourced external to AS
+    10.1.2.0 (metric 0) from 10.1.2.0 (1.1.1.1)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path type: external, path is valid, not best reason: newer EBGP path, multipat
+h, no labeled nexthop, in rib
+  AS-Path: 65000 65001 , path sourced external to AS
+    10.1.6.0 (metric 0) from 10.1.6.0 (3.3.3.3)
+      Origin IGP, MED not set, localpref 100, weight 0
+
+  Path-id 1 not advertised to any peer
 ```
 
+각 `Leaf`스위치에서 서로의 로컬 대역에 대한 BGP 테이블을 확인해보면 `Leaf_2`에서는 `10.1.2.0`이 `Leaf_1`에서는 `10.1.1.0`이 **Best Path**가 되어있다. <br>
+ECMP가 설정되어 있음에도 별도의 **Best Path**가 존재하는 이유는, BGP가 기본적으로 다른 이웃에게 경로를 재광고할 때 **Best Path**로 선정된 하나의 경로만 광고하기 때문이다.
+
+
+### Leaf 라우팅 테이블 확인 
+```java
+Leaf_1# show ip route 172.20.20.0/24
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
+
+172.20.20.0/24, ubest/mbest: 3/0
+    *via 10.1.1.0, [20/0], 05:55:32, bgp-65001, external, tag 65000
+    *via 10.1.3.0, [20/0], 05:54:28, bgp-65001, external, tag 65000
+    *via 10.1.5.0, [20/0], 05:55:32, bgp-65001, external, tag 65000
+----------------------------------------------------------------------------------------------------------
+Leaf_2# show ip route 172.20.10.0/24
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
+
+172.20.10.0/24, ubest/mbest: 3/0
+    *via 10.1.2.0, [20/0], 2d06h, bgp-65002, external, tag 65000
+    *via 10.1.4.0, [20/0], 05:54:06, bgp-65002, external, tag 65000
+    *via 10.1.6.0, [20/0], 2d06h, bgp-65002, external, tag 65000
+```
+
+Leaf 스위치의 라우팅 테이블 확인해보면 각 Leaf 스위치의 로컬 대역에 대한 라우팅 경로가 3개로 등록되어있고 `*` 표시가 되어 활성화 된 경로임을 확인할 수 있다.
+
+
+### ECMP 부하분산 테스트 
+
+#### 테스트 방식 
+ECMP 부하분산 테스트는 클라이언트 역할인 `172.20.10.10`과 `172.20.10.20`가 웹 서버인 `172.20.20.10`과 `172.20.20.20`에 Curl을 요청하는 방식으로 테스트 한다.
+
+#### 클라이언트 요청 명령어
+```c
+while true; do seq 1 5 | xargs -I {} -P 5 bash -c 'echo "[$(date +%H:%M:%S)] [{}] $(curl -sS -o /dev/null -H "Expect:" --max-time 10 -w "코드:%{http_code} | 시간:%{time_total}s" -X POST --data-binary @dummy100k.bin "http://172.20.20.10/" 2>&1)"'; sleep 1; done
+```
+매 턴마다 서로 다른 출발지 포트(Source Port)를 가진 **TCP 80** curl 프로세스 5개를 동시에 띄워서 웹 서버에 요청한다. 이 세션이 끝난 후 1초 대기했다가 다음 턴에 새로운 프로세스 5개를 생성하여 요청한다.
+
+
+
+#### 실행 후 트래픽 처리 
+```java
+Leaf_1# show interface ethernet 1/1-3 counters brief 
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        0          0        44           30      
+                  0        0          0        49           300     
+Eth1/2            0        87         0        0            30      
+                  0        36         0        0            300     
+Eth1/3            0        0          0        42           30      
+                  0        0          0        48           300 
+                  
+------------------------------------------------------------------------------------------------
+
+Leaf_2# show interface ethernet 1/1-3 counters brief 
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        54         0        0            30      
+                  0        52         0        0            300     
+Eth1/2            0        0          0        103          30      
+                  0        0          0        2            300     
+Eth1/3            0        54         0        0            30      
+                  0        50         0        0            300  
+```
+
+현재 `Leaf_1`에서 각 Spine과 연결된 인터페이스의 패킷 누적량을 확인해보면, Output Rate에 `Eth1/1`과 `Eth1/3` 프레임 누적이 되어있다. 
+클라이언트가 서버에게 보낸 요청이 ECMP를 통해 부하분산이 되어 `Leaf_2`의 `Eth1/1`과 `Eth1/3`로 분산 되어 전달된 것이다.
+
+반면 서버의 응답은 `Eth1/2`를 통해서 들어오는 것을 확인할 수 있다. 이는 클라이언트와 서버에서 보낸 패킷을 각 `Leaf` 스위치에서 독립적으로 해싱처리하여 포워딩 했기 때문이다.
 
 
 
