@@ -463,8 +463,13 @@ Eth1/3            0        54         0        0            30
 
 반면 서버의 응답은 `Eth1/2`를 통해서 들어오는 것을 확인할 수 있다. 이는 클라이언트와 서버에서 보낸 패킷을 각 `Leaf` 스위치에서 독립적으로 해싱처리하여 포워딩 했기 때문이다.
 
+<br>
+
+
 ### 장애 시 failover 처리 
 ECMP는 장애 감지 시 RIB와 FIB에서 경로를 삭제하여 바로 다른 ECMP 경로로 트래픽을 포워딩 시킬 수 있도록 처리한다. 
+
+<br>
 
 #### 링크는 UP이지만 통신이 불가능한상태
 
@@ -512,17 +517,12 @@ Eth1/3            0        0          0        31           30
 
 ##### 장애 발생 
 
-**`Spine_3`에서 `Leaf_1`이랑 연결된 `eth1/1` shutdown**
+##### `Spine_3`에서 `Leaf_1`이랑 연결된 `eth1/1` shutdown
 ```java
 Spine_3(config)# interface ethernet 1/1
 Spine_3(config-if)# shutdown 
-```
 
-가상 장비에서는 인터페이스 shutdown을 시켜도 반대편 장비는 connected로 되어있기 때문에 
-
-
-
-```java
+-------------------------------------------------------------------------------------
 
 Leaf_1(config-if)# show interface status
 
@@ -538,8 +538,49 @@ Eth1/1        --                 connected routed    full    1000    10g
 Eth1/2        --                 connected routed    full    1000    10g        
 Eth1/3        --                 connected routed    full    1000    10g 
 
+```
 
-Leaf_1(config-if)# show interface ethernet 1/1-3 counters brief                
+EVE-NG에서는 두 가상 장비가 리눅스 기반의 가상 브리지를 통해 연결된다. 따라서 한쪽 장비의 인터페이스를 shutdown 하더라도 물리 계층의 링크 다운(Carrier-Down) 신호가 가상 브리지를 넘어 반대편 VM의 가상 NIC(vNIC)까지 전달되지 않기 때문에, 반대편 장비는 여전히 connected(Up) 상태로 유지된다. 링크는 Up이지만 통신은 끊긴 장애 상태랑 동일한 환경이다.
+
+<br>
+
+
+##### 클라이언트에서 통신 확인 
+```java
+[14:50:01] [1] 코드:200 | 시간:6.572248s
+[14:50:01] [3] 코드:200 | 시간:6.744343s
+[14:50:09] [1] curl: (28) Operation timed out after 10002 milliseconds with 0 bytes received
+코드:000 | 시간:10.002095s
+[14:50:09] [3] curl: (28) Operation timed out after 10002 milliseconds with 0 bytes received
+코드:000 | 시간:10.002450s
+[14:50:09] [4] curl: (28) Operation timed out after 10005 milliseconds with 0 bytes received
+코드:000 | 시간:10.005934s
+[14:50:09] [2] curl: (28) Operation timed out after 10002 milliseconds with 0 bytes received
+코드:000 | 시간:10.002738s
+[14:50:09] [5] curl: (28) Operation timed out after 10003 milliseconds with 0 bytes received
+코드:000 | 시간:10.003600s
+[14:50:20] [1] curl: (28) Connection timed out after 10003 milliseconds
+코드:000 | 시간:10.003274s
+[14:50:20] [2] curl: (28) Connection timed out after 10003 milliseconds
+코드:000 | 시간:10.003444s
+[14:50:20] [5] curl: (28) Connection timed out after 10007 milliseconds
+코드:000 | 시간:10.007630s
+[14:50:20] [4] curl: (28) Connection timed out after 10003 milliseconds
+코드:000 | 시간:10.003136s
+[14:50:20] [3] curl: (28) Connection timed out after 10002 milliseconds
+코드:000 | 시간:10.002811s
+[14:50:31] [3] 코드:200 | 시간:8.722383s
+[14:50:31] [1] 코드:200 | 시간:8.744606s
+```
+
+클라이언트 2에서 2번 서버로 curl 요청을 보내던 중 Eth1/3이 단절되었을 때, `Leaf_1`은 설정된 BGP **Hold Time** 동안 세션을 유지하며 Eth1/3을 정상 경로로 판단한다. 이로 인해 통신이 끊긴 **14:50:01**부터 **14:50:31**까지 30초간 해당 경로로 요청이 계속 전송되어 curl 타임아웃이 발생했으며, **Hold Time** 만료 후 경로가 철회된 부터 정상 통신으로 복구되었다.
+
+<br>
+
+##### Hold Time 이후 ECMP 트래픽 확인 
+```java
+
+Leaf_1# show interface ethernet 1/1-3 counters brief                
 
 -------------------------------------------------------------------------------
 Interface         Input Rate (avg)    Output Rate (avg)   
@@ -552,8 +593,11 @@ Eth1/1            0        0          0        0            30
 Eth1/2            0        60         0        68           30      
                   0        52         0        32           300     
 Eth1/3            0        0          0        0            30      
-                  0        0          0        23           300     
-Leaf_1(config-if)# show interface ethernet 1/1-3 counters brief                
+                  0        0          0        23           300    
+
+----------------------------------------------------------------------------------------
+
+Leaf_1# show interface ethernet 1/1-3 counters brief                
 
 -------------------------------------------------------------------------------
 Interface         Input Rate (avg)    Output Rate (avg)   
@@ -567,7 +611,18 @@ Eth1/2            0        5          0        7            30
                   0        71         0        32           300     
 Eth1/3            0        0          0        0            30      
                   0        0          0        22           300     
-Leaf_1(config-if)# 
+
+
+Leaf_1# show ip route 172.20.20.0/24
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
+
+172.20.20.0/24, ubest/mbest: 2/0
+    *via 10.1.1.0, [20/0], 00:25:20, bgp-65001, external, tag 65000
+    *via 10.1.3.0, [20/0], 00:25:20, bgp-65001, external, tag 65000
 ```
 
 
