@@ -474,7 +474,7 @@ ECMP는 장애 감지 시 RIB와 FIB에서 경로를 삭제하여 바로 다른 
 
 <br>
 
-**BGP 타이머 확인**
+##### BGP 타이머 확인
 
 ```java
 Leaf_1# show run section bgp 
@@ -488,7 +488,7 @@ router bgp 65001
 
 <br>
 
-**ECMP 트래픽 확인(Leaf_1)** 
+##### ECMP 트래픽 확인(Leaf_1)
 ```java
 Leaf_1# show interface ethernet 1/1-3 counters brief                
 
@@ -509,6 +509,66 @@ Eth1/3            0        0          0        31           30
 2개의 클라이언트(172.20.10.0/24)에서 2개의 서버(172.20.20.0/24)에 각각 curl 요청 중이고 현재 클라이언트의 트래픽은 `eth1/1`, `eth1/3`로 부하분산 중이다.
 
 <br>
+
+##### 장애 발생 
+
+**`Spine_3`에서 `Leaf_1`이랑 연결된 `eth1/1` shutdown**
+```java
+Spine_3(config)# interface ethernet 1/1
+Spine_3(config-if)# shutdown 
+```
+
+가상 장비에서는 인터페이스 shutdown을 시켜도 반대편 장비는 connected로 되어있기 때문에 
+
+
+
+```java
+
+Leaf_1(config-if)# show interface status
+
+--------------------------------------------------------------------------------
+Port          Name               Status    Vlan      Duplex  Speed   Type
+--------------------------------------------------------------------------------
+mgmt0         --                 notconnec routed    auto    auto    --         
+
+--------------------------------------------------------------------------------
+Port          Name               Status    Vlan      Duplex  Speed   Type
+--------------------------------------------------------------------------------
+Eth1/1        --                 connected routed    full    1000    10g        
+Eth1/2        --                 connected routed    full    1000    10g        
+Eth1/3        --                 connected routed    full    1000    10g 
+
+
+Leaf_1(config-if)# show interface ethernet 1/1-3 counters brief                
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        0          0        0            30      
+                  0        0          0        27           300     
+Eth1/2            0        60         0        68           30      
+                  0        52         0        32           300     
+Eth1/3            0        0          0        0            30      
+                  0        0          0        23           300     
+Leaf_1(config-if)# show interface ethernet 1/1-3 counters brief                
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        0          0        0            30      
+                  0        0          0        25           300     
+Eth1/2            0        5          0        7            30      
+                  0        71         0        32           300     
+Eth1/3            0        0          0        0            30      
+                  0        0          0        22           300     
+Leaf_1(config-if)# 
+```
 
 
 
