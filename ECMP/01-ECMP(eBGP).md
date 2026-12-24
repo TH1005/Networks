@@ -472,8 +472,43 @@ ECMP는 장애 감지 시 RIB와 FIB에서 경로를 삭제하여 바로 다른 
 
 **Hold Time**이 만료될 때까지는 장애 경로가 여전히 정상 경로로 남아 있어, 해당 경로로 해싱된 트래픽이 그대로 전송되며 폐기되는 패킷 블랙홀 현상이 발생한다. 이후 **Hold Time**이 만료되어야 비로소 BGP 세션이 종료되고, 해당 경로를 **RIB**와 **FIB**에서 삭제한 뒤 남은 정상 ECMP 경로로 트래픽이 전환된다.
 
+<br>
 
+**BGP 타이머 확인**
 
+```java
+Leaf_1# show run section bgp 
+show running-config | section bgp
+feature bgp
+router bgp 65001
+  router-id 10.10.10.10
+  timers bgp 10 30
+```
+현재 `Leaf_1`의 BGP는 **Keepalive**는 10초 **Hold Time**은 30초로 설정 되어있다. 
+
+<br>
+
+**ECMP 트래픽 확인(Leaf_1)** 
+```java
+Leaf_1# show interface ethernet 1/1-3 counters brief                
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        0          0        31           30      
+                  0        0          0        42           300     
+Eth1/2            0        62         0        0            30      
+                  0        76         0        0            300     
+Eth1/3            0        0          0        31           30      
+                  0        0          0        41           300    
+```
+
+2개의 클라이언트(172.20.10.0/24)에서 2개의 서버(172.20.20.0/24)에 각각 curl 요청 중이고 현재 클라이언트의 트래픽은 `eth1/1`, `eth1/3`로 부하분산 중이다.
+
+<br>
 
 
 
