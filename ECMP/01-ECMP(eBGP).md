@@ -607,6 +607,34 @@ IP Route Table for VRF "default"
 
 <br>
 
+##### Hold Time 대기로 인한 패킷손실 문제 해결방법
+
+eBGP에서 Hold Time까지 대기한 뒤 경로를 철회하는 동안 발생하는 패킷 손실 문제를 해결하기 위해 BFD(Bidirectional Forwarding Detection) 기술을 사용한다. 이는 이웃 장비와 ms 단위로 아주 작은 Hello 패킷을 지속적으로 주고받으며 상대 장비의 생존 여부를 확인하는 프로토콜이다.
+
+예를 들어 interval을 50ms로, Detect Multiplier를 3으로 설정하면 50ms씩 3번(총 150ms)까지는 응답이 없어도 상대 장비가 살아있다고 판단한다. 이후 이 시간이 모두 지나도록 응답이 없으면 장애로 판단하고, Hold Time을 대기하지 않은 채 즉시 세션을 끊고 경로를 철회한다.
+
+
+**설정 방법**
+```
+# 인터페이스에 추가
+interface Ethernet1/1
+  no switchport
+  bfd interval 500 min_rx 500 multiplier 3
+  ip address 10.1.1.0/31
+  no shutdown
+
+# bgp 이웃에 설정 추가
+router bgp 65000
+  router-id 1.1.1.1
+  timers bgp 10 30
+  address-family ipv4 unicast
+    maximum-paths 3
+  neighbor 10.1.1.1
+    bfd
+```
+
+<br>
+
 #### 링크 자체 장애
 
 eBGP에서는 위의 케이스와 달리, 이웃과 직접 연결된 인터페이스가 다운될 경우 **Fast External Fallover**가 동작한다. 이에 따라 **Hold Time**을 대기하지 않고 즉시 세션 종료를 판단하여 RIB와 FIB에서 해당 경로를 바로 철회하며, 트래픽은 남은 정상 경로들로 분산된다.
