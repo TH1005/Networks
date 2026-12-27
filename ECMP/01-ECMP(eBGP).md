@@ -1,4 +1,4 @@
->  # 1. ECMP(BGP)
+>  # 1. ECMP(eBGP)
 
 ## 개요
 
