@@ -456,17 +456,42 @@ Link ID         ADV Router      Age        Seq#       Checksum Link Count
    <summary></summary>
    
 ```java
-Spine_1# show ip ospf database 
-        OSPF Router with ID (1.1.1.1) (Process ID 1 VRF default)
+Spine_1# show ip route
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
 
-                Router Link States (Area 0.0.0.0)
-
-Link ID         ADV Router      Age        Seq#       Checksum Link Count
-1.1.1.1         1.1.1.1         387        0x8000009b 0xdd48   5   
-2.2.2.2         2.2.2.2         668        0x80000099 0x61b2   5   
-3.3.3.3         3.3.3.3         649        0x80000096 0xe61c   5   
-10.10.10.10     10.10.10.10     399        0x8000009b 0x8601   7   
-20.20.20.20     20.20.20.20     399        0x80000098 0xa467   7   
+1.1.1.1/32, ubest/mbest: 2/0, attached
+    *via 1.1.1.1, Lo0, [0/0], 09:15:41, local
+    *via 1.1.1.1, Lo0, [0/0], 09:15:41, direct
+2.2.2.2/32, ubest/mbest: 2/0
+    *via 10.1.1.1, Eth1/1, [110/81], 03:47:15, ospf-1, intra
+    *via 10.1.2.1, Eth1/2, [110/81], 03:47:18, ospf-1, intra
+3.3.3.3/32, ubest/mbest: 2/0
+    *via 10.1.1.1, Eth1/1, [110/81], 03:47:15, ospf-1, intra
+    *via 10.1.2.1, Eth1/2, [110/81], 03:47:18, ospf-1, intra
+10.1.1.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.1.0, Eth1/1, [0/0], 09:07:18, direct
+10.1.1.0/32, ubest/mbest: 1/0, attached
+    *via 10.1.1.0, Eth1/1, [0/0], 09:07:18, local
+10.1.2.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.2.0, Eth1/2, [0/0], 09:07:18, direct
+10.1.2.0/32, ubest/mbest: 1/0, attached
+    *via 10.1.2.0, Eth1/2, [0/0], 09:07:18, local
+10.1.3.0/31, ubest/mbest: 1/0
+    *via 10.1.1.1, Eth1/1, [110/80], 03:47:15, ospf-1, intra
+10.1.4.0/31, ubest/mbest: 1/0
+    *via 10.1.2.1, Eth1/2, [110/80], 03:47:18, ospf-1, intra
+10.1.5.0/31, ubest/mbest: 1/0
+    *via 10.1.1.1, Eth1/1, [110/80], 03:47:15, ospf-1, intra
+10.1.6.0/31, ubest/mbest: 1/0
+    *via 10.1.2.1, Eth1/2, [110/80], 03:47:18, ospf-1, intra
+10.10.10.10/32, ubest/mbest: 1/0
+    *via 10.1.1.1, Eth1/1, [110/41], 03:47:15, ospf-1, intra
+20.20.20.20/32, ubest/mbest: 1/0
+    *via 10.1.2.1, Eth1/2, [110/41], 03:47:18, ospf-1, intra
 ```
 </details>
 
@@ -477,17 +502,42 @@ Link ID         ADV Router      Age        Seq#       Checksum Link Count
    <summary></summary>
    
 ```java
-Spine_2# show ip ospf database 
-        OSPF Router with ID (2.2.2.2) (Process ID 1 VRF default)
+Spine_2# show ip route
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
 
-                Router Link States (Area 0.0.0.0)
-
-Link ID         ADV Router      Age        Seq#       Checksum Link Count
-1.1.1.1         1.1.1.1         583        0x8000009b 0xdd48   5   
-2.2.2.2         2.2.2.2         861        0x80000099 0x61b2   5   
-3.3.3.3         3.3.3.3         843        0x80000096 0xe61c   5   
-10.10.10.10     10.10.10.10     593        0x8000009b 0x8601   7   
-20.20.20.20     20.20.20.20     594        0x80000098 0xa467   7 
+1.1.1.1/32, ubest/mbest: 2/0
+    *via 10.1.3.1, Eth1/1, [110/81], 03:47:42, ospf-1, intra
+    *via 10.1.4.1, Eth1/2, [110/81], 03:47:45, ospf-1, intra
+2.2.2.2/32, ubest/mbest: 2/0, attached
+    *via 2.2.2.2, Lo0, [0/0], 09:16:01, local
+    *via 2.2.2.2, Lo0, [0/0], 09:16:01, direct
+3.3.3.3/32, ubest/mbest: 2/0
+    *via 10.1.3.1, Eth1/1, [110/81], 08:55:59, ospf-1, intra
+    *via 10.1.4.1, Eth1/2, [110/81], 08:55:47, ospf-1, intra
+10.1.1.0/31, ubest/mbest: 1/0
+    *via 10.1.3.1, Eth1/1, [110/80], 08:56:16, ospf-1, intra
+10.1.2.0/31, ubest/mbest: 1/0
+    *via 10.1.4.1, Eth1/2, [110/80], 08:55:55, ospf-1, intra
+10.1.3.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.3.0, Eth1/1, [0/0], 09:17:19, direct
+10.1.3.0/32, ubest/mbest: 1/0, attached
+    *via 10.1.3.0, Eth1/1, [0/0], 09:17:19, local
+10.1.4.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.4.0, Eth1/2, [0/0], 09:17:19, direct
+10.1.4.0/32, ubest/mbest: 1/0, attached
+    *via 10.1.4.0, Eth1/2, [0/0], 09:17:19, local
+10.1.5.0/31, ubest/mbest: 1/0
+    *via 10.1.3.1, Eth1/1, [110/80], 08:56:16, ospf-1, intra
+10.1.6.0/31, ubest/mbest: 1/0
+    *via 10.1.4.1, Eth1/2, [110/80], 08:55:55, ospf-1, intra
+10.10.10.10/32, ubest/mbest: 1/0
+    *via 10.1.3.1, Eth1/1, [110/41], 08:56:16, ospf-1, intra
+20.20.20.20/32, ubest/mbest: 1/0
+    *via 10.1.4.1, Eth1/2, [110/41], 08:55:55, ospf-1, intra
 ```
 </details>
 
@@ -498,17 +548,42 @@ Link ID         ADV Router      Age        Seq#       Checksum Link Count
    <summary></summary>
    
 ```java
-Spine_3# show ip ospf database 
-        OSPF Router with ID (3.3.3.3) (Process ID 1 VRF default)
+Spine_3# show ip route
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
 
-                Router Link States (Area 0.0.0.0)
-
-Link ID         ADV Router      Age        Seq#       Checksum Link Count
-1.1.1.1         1.1.1.1         601        0x8000009b 0xdd48   5   
-2.2.2.2         2.2.2.2         881        0x80000099 0x61b2   5   
-3.3.3.3         3.3.3.3         860        0x80000096 0xe61c   5   
-10.10.10.10     10.10.10.10     611        0x8000009b 0x8601   7   
-20.20.20.20     20.20.20.20     612        0x80000098 0xa467   7   
+1.1.1.1/32, ubest/mbest: 2/0
+    *via 10.1.5.1, Eth1/1, [110/81], 03:48:16, ospf-1, intra
+    *via 10.1.6.1, Eth1/2, [110/81], 03:48:19, ospf-1, intra
+2.2.2.2/32, ubest/mbest: 2/0
+    *via 10.1.5.1, Eth1/1, [110/81], 08:56:33, ospf-1, intra
+    *via 10.1.6.1, Eth1/2, [110/81], 08:56:21, ospf-1, intra
+3.3.3.3/32, ubest/mbest: 2/0, attached
+    *via 3.3.3.3, Lo0, [0/0], 09:16:27, local
+    *via 3.3.3.3, Lo0, [0/0], 09:16:27, direct
+10.1.1.0/31, ubest/mbest: 1/0
+    *via 10.1.5.1, Eth1/1, [110/80], 08:56:33, ospf-1, intra
+10.1.2.0/31, ubest/mbest: 1/0
+    *via 10.1.6.1, Eth1/2, [110/80], 08:56:21, ospf-1, intra
+10.1.3.0/31, ubest/mbest: 1/0
+    *via 10.1.5.1, Eth1/1, [110/80], 08:56:33, ospf-1, intra
+10.1.4.0/31, ubest/mbest: 1/0
+    *via 10.1.6.1, Eth1/2, [110/80], 08:56:21, ospf-1, intra
+10.1.5.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.5.0, Eth1/1, [0/0], 09:17:40, direct
+10.1.5.0/32, ubest/mbest: 1/0, attached
+    *via 10.1.5.0, Eth1/1, [0/0], 09:17:40, local
+10.1.6.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.6.0, Eth1/2, [0/0], 09:17:41, direct
+10.1.6.0/32, ubest/mbest: 1/0, attached
+    *via 10.1.6.0, Eth1/2, [0/0], 09:17:41, local
+10.10.10.10/32, ubest/mbest: 1/0
+    *via 10.1.5.1, Eth1/1, [110/41], 08:56:33, ospf-1, intra
+20.20.20.20/32, ubest/mbest: 1/0
+    *via 10.1.6.1, Eth1/2, [110/41], 08:56:21, ospf-1, intra
 ```
 </details>
 
@@ -519,17 +594,48 @@ Link ID         ADV Router      Age        Seq#       Checksum Link Count
    <summary></summary>
    
 ```java
-Leaf_1# show ip ospf database 
-        OSPF Router with ID (10.10.10.10) (Process ID 1 VRF default)
+Leaf_1# show ip route
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
 
-                Router Link States (Area 0.0.0.0)
-
-Link ID         ADV Router      Age        Seq#       Checksum Link Count
-1.1.1.1         1.1.1.1         613        0x8000009b 0xdd48   5   
-2.2.2.2         2.2.2.2         892        0x80000099 0x61b2   5   
-3.3.3.3         3.3.3.3         873        0x80000096 0xe61c   5   
-10.10.10.10     10.10.10.10     623        0x8000009b 0x8601   7   
-20.20.20.20     20.20.20.20     626        0x80000098 0xa467   7   
+1.1.1.1/32, ubest/mbest: 1/0
+    *via 10.1.1.0, Eth1/1, [110/41], 03:48:38, ospf-1, intra
+2.2.2.2/32, ubest/mbest: 1/0
+    *via 10.1.3.0, Eth1/2, [110/41], 08:57:11, ospf-1, intra
+3.3.3.3/32, ubest/mbest: 1/0
+    *via 10.1.5.0, Eth1/3, [110/41], 08:56:55, ospf-1, intra
+10.1.1.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.1.1, Eth1/1, [0/0], 09:08:44, direct
+10.1.1.1/32, ubest/mbest: 1/0, attached
+    *via 10.1.1.1, Eth1/1, [0/0], 09:08:44, local
+10.1.2.0/31, ubest/mbest: 1/0
+    *via 10.1.1.0, Eth1/1, [110/80], 03:48:38, ospf-1, intra
+10.1.3.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.3.1, Eth1/2, [0/0], 09:08:44, direct
+10.1.3.1/32, ubest/mbest: 1/0, attached
+    *via 10.1.3.1, Eth1/2, [0/0], 09:08:44, local
+10.1.4.0/31, ubest/mbest: 1/0
+    *via 10.1.3.0, Eth1/2, [110/80], 08:57:11, ospf-1, intra
+10.1.5.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.5.1, Eth1/3, [0/0], 09:08:44, direct
+10.1.5.1/32, ubest/mbest: 1/0, attached
+    *via 10.1.5.1, Eth1/3, [0/0], 09:08:44, local
+10.1.6.0/31, ubest/mbest: 1/0
+    *via 10.1.5.0, Eth1/3, [110/80], 08:56:55, ospf-1, intra
+10.10.10.10/32, ubest/mbest: 2/0, attached
+    *via 10.10.10.10, Lo0, [0/0], 09:16:37, local
+    *via 10.10.10.10, Lo0, [0/0], 09:16:37, direct
+20.20.20.20/32, ubest/mbest: 3/0
+    *via 10.1.1.0, Eth1/1, [110/81], 03:48:38, ospf-1, intra
+    *via 10.1.3.0, Eth1/2, [110/81], 08:56:50, ospf-1, intra
+    *via 10.1.5.0, Eth1/3, [110/81], 08:56:43, ospf-1, intra
+172.20.10.0/24, ubest/mbest: 1/0, attached
+    *via 172.20.10.254, Vlan10, [0/0], 2d01h, direct
+172.20.10.254/32, ubest/mbest: 1/0, attached
+    *via 172.20.10.254, Vlan10, [0/0], 2d01h, local
 ```
 </details>
 
@@ -540,21 +646,53 @@ Link ID         ADV Router      Age        Seq#       Checksum Link Count
    <summary></summary>
    
 ```java
-Leaf_2# show ip ospf database 
-        OSPF Router with ID (20.20.20.20) (Process ID 1 VRF default)
+Leaf_2# show ip route
+IP Route Table for VRF "default"
+'*' denotes best ucast next-hop
+'**' denotes best mcast next-hop
+'[x/y]' denotes [preference/metric]
+'%<string>' in via output denotes VRF <string>
 
-                Router Link States (Area 0.0.0.0)
-
-Link ID         ADV Router      Age        Seq#       Checksum Link Count
-1.1.1.1         1.1.1.1         624        0x8000009b 0xdd48   5   
-2.2.2.2         2.2.2.2         903        0x80000099 0x61b2   5   
-3.3.3.3         3.3.3.3         884        0x80000096 0xe61c   5   
-10.10.10.10     10.10.10.10     636        0x8000009b 0x8601   7   
-20.20.20.20     20.20.20.20     634        0x80000098 0xa467   7  
+1.1.1.1/32, ubest/mbest: 1/0
+    *via 10.1.2.0, Eth1/1, [110/41], 03:48:53, ospf-1, intra
+2.2.2.2/32, ubest/mbest: 1/0
+    *via 10.1.4.0, Eth1/2, [110/41], 08:57:03, ospf-1, intra
+3.3.3.3/32, ubest/mbest: 1/0
+    *via 10.1.6.0, Eth1/3, [110/41], 08:56:55, ospf-1, intra
+10.1.1.0/31, ubest/mbest: 1/0
+    *via 10.1.2.0, Eth1/1, [110/80], 03:48:53, ospf-1, intra
+10.1.2.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.2.1, Eth1/1, [0/0], 09:17:48, direct
+10.1.2.1/32, ubest/mbest: 1/0, attached
+    *via 10.1.2.1, Eth1/1, [0/0], 09:17:48, local
+10.1.3.0/31, ubest/mbest: 1/0
+    *via 10.1.4.0, Eth1/2, [110/80], 08:57:03, ospf-1, intra
+10.1.4.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.4.1, Eth1/2, [0/0], 09:17:48, direct
+10.1.4.1/32, ubest/mbest: 1/0, attached
+    *via 10.1.4.1, Eth1/2, [0/0], 09:17:48, local
+10.1.5.0/31, ubest/mbest: 1/0
+    *via 10.1.6.0, Eth1/3, [110/80], 08:56:55, ospf-1, intra
+10.1.6.0/31, ubest/mbest: 1/0, attached
+    *via 10.1.6.1, Eth1/3, [0/0], 09:17:48, direct
+10.1.6.1/32, ubest/mbest: 1/0, attached
+    *via 10.1.6.1, Eth1/3, [0/0], 09:17:48, local
+10.10.10.10/32, ubest/mbest: 3/0
+    *via 10.1.2.0, Eth1/1, [110/81], 03:48:50, ospf-1, intra
+    *via 10.1.4.0, Eth1/2, [110/81], 08:57:03, ospf-1, intra
+    *via 10.1.6.0, Eth1/3, [110/81], 08:56:55, ospf-1, intra
+20.20.20.20/32, ubest/mbest: 2/0, attached
+    *via 20.20.20.20, Lo0, [0/0], 09:16:37, local
+    *via 20.20.20.20, Lo0, [0/0], 09:16:37, direct
+172.20.20.0/24, ubest/mbest: 1/0, attached
+    *via 172.20.20.254, Vlan20, [0/0], 3d00h, direct
+172.20.20.254/32, ubest/mbest: 1/0, attached
+    *via 172.20.20.254, Vlan20, [0/0], 3d00h, local
 ```
 </details>
 
-각 `Leaf`스위치에서 서로의 로컬 대역에 대한 BGP 테이블을 확인해보면 `Leaf_2`에서는 `10.1.2.0`이 `Leaf_1`에서는 `10.1.1.0`이 **best path**가 되어있다. <br>
+Spine 스위치와 Leaf 스위치의 라우팅 테이블 확인 결과  
+**best path**가 되어있다. <br>
 ECMP가 설정되어 있음에도 별도의 **best path**가 존재하는 이유는, BGP가 기본적으로 다른 이웃에게 경로를 재광고할 때 **best path**로 선정된 하나의 경로만 광고하기 때문이다.
 
 
