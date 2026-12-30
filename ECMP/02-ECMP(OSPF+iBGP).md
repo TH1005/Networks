@@ -554,8 +554,8 @@ Link ID         ADV Router      Age        Seq#       Checksum Link Count
 ```
 </details>
 
-각 `Leaf`스위치에서 서로의 로컬 대역에 대한 BGP 테이블을 확인해보면 `Leaf_2`에서는 `10.1.2.0`이 `Leaf_1`에서는 `10.1.1.0`이 **Best Path**가 되어있다. <br>
-ECMP가 설정되어 있음에도 별도의 **Best Path**가 존재하는 이유는, BGP가 기본적으로 다른 이웃에게 경로를 재광고할 때 **Best Path**로 선정된 하나의 경로만 광고하기 때문이다.
+각 `Leaf`스위치에서 서로의 로컬 대역에 대한 BGP 테이블을 확인해보면 `Leaf_2`에서는 `10.1.2.0`이 `Leaf_1`에서는 `10.1.1.0`이 **best path**가 되어있다. <br>
+ECMP가 설정되어 있음에도 별도의 **best path**가 존재하는 이유는, BGP가 기본적으로 다른 이웃에게 경로를 재광고할 때 **best path**로 선정된 하나의 경로만 광고하기 때문이다.
 
 
 ### Leaf 라우팅 테이블 확인 
