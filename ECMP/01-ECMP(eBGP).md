@@ -78,7 +78,7 @@ eBGP로 `Spine` 3대와 `Leaf` 2대 Full Mesh 구조로 구성하였다. `Leaf_1
 
 ### 장비 Config
 
-### Spine_1 (AS65000)
+#### Spine_1 (AS65000)
 <details>
    <summary></summary>
    
@@ -110,7 +110,7 @@ router bgp 65000
 
 ---
 
-### Spine_2 Config (AS65000)
+#### Spine_2 Config (AS65000)
 <details>
    <summary></summary>
 
@@ -142,7 +142,7 @@ router bgp 65000
 
 ---
 
-### Spine_3 Config (AS65000)
+#### Spine_3 Config (AS65000)
 <details>
    <summary></summary>
 
@@ -173,7 +173,7 @@ router bgp 65000
 
 ---
 
-### Leaf_1 Config (AS65001)
+#### Leaf_1 Config (AS65001)
 <details>
    <summary></summary>
    
@@ -219,7 +219,7 @@ router bgp 65001
 
 ---
 
-### Leaf_2 (AS65002)
+#### Leaf_2 (AS65002)
 <details>
    <summary></summary>
 
