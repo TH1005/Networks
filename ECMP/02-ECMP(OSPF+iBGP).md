@@ -50,11 +50,14 @@ ECMP는 특정 목적지로 가는 경로가 다수일 때, **경로 비용이 �
 
 ### 테스트 구성도 
 
-<img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/f22b4e43-1419-4ca1-9b47-a3cd64d8c983" />
+<img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/215d3818-e0f4-4b55-88ea-12068036fd84" />
+
+
 
 <details>
    <summary>랩 구성</summary>
-  <img width="823" height="526" alt="image" src="https://github.com/user-attachments/assets/b2a2e697-f138-450b-ab79-f684109074f2" />
+ <img width="832" height="535" alt="image" src="https://github.com/user-attachments/assets/2b9d2f44-a8c7-4886-b99f-ab933f878f51" />
+
 </details>
 
 
@@ -65,7 +68,6 @@ eBGP로 `Spine` 3대와 `Leaf` 2대 Full Mesh 구조로 구성하였다. `Leaf_1
 ### 테스트 시나리오
 > * ECMP 구성 후 `Client(172.20.10.0/24)`에서 WerServer(172.20.20.0/24)로 CURL요청 후 트래픽 분산 확인
 > * 해싱으로 선택되어 트래픽이 흐르는 포트에 장애를 발생 시켜 다른 경로로 우회하는지 확인
-> * BFD 적용 후 장애감지 테스트
 
 <br>
 
@@ -79,25 +81,39 @@ eBGP로 `Spine` 3대와 `Leaf` 2대 Full Mesh 구조로 구성하였다. `Leaf_1
 interface Ethernet1/1
   no switchport
   ip address 10.1.1.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/2
   no switchport
   ip address 10.1.2.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
+interface loopback0
+  ip address 1.1.1.1/32
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+
+
+router ospf 1
+  router-id 1.1.1.1
 router bgp 65000
   router-id 1.1.1.1
-  timers bgp 10 30
+  timers bgp 5 15
   address-family ipv4 unicast
-    maximum-paths 3
-  neighbor 10.1.1.1
-    remote-as 65001
+  neighbor 10.10.10.10
+    remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.2.1
-    remote-as 65002
+      route-reflector-client
+  neighbor 20.20.20.20
+    remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-!
+      route-reflector-client
 ```
 </details>
 
@@ -111,24 +127,38 @@ router bgp 65000
 interface Ethernet1/1
   no switchport
   ip address 10.1.3.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/2
   no switchport
   ip address 10.1.4.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
+  
+interface loopback0
+  ip address 2.2.2.2/32
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
 
+router ospf 1
+  router-id 2.2.2.2
 router bgp 65000
   router-id 2.2.2.2
-  timers bgp 10 30
+  timers bgp 5 15
   address-family ipv4 unicast
-    maximum-paths 3
-  neighbor 10.1.3.1
-    remote-as 65001
+  neighbor 10.10.10.10
+    remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.4.1
-    remote-as 65002
+      route-reflector-client
+  neighbor 20.20.20.20
+    remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
+      route-reflector-client
 ```
 
 </details>
@@ -143,24 +173,37 @@ router bgp 65000
 interface Ethernet1/1
   no switchport
   ip address 10.1.5.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/2
   no switchport
   ip address 10.1.6.0/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
+interface loopback0
+  ip address 3.3.3.3/32
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
+
+router ospf 1
+  router-id 3.3.3.3
 router bgp 65000
   router-id 3.3.3.3
-  timers bgp 10 30
+  timers bgp 5 15
   address-family ipv4 unicast
-    maximum-paths 3
-  neighbor 10.1.5.1
-    remote-as 65001
+  neighbor 10.10.10.10
+    remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.6.1
-    remote-as 65002
+      route-reflector-client
+  neighbor 20.20.20.20
+    remote-as 65000
     address-family ipv4 unicast
+      route-reflector-client
 ```
 </details>
 
@@ -180,32 +223,50 @@ interface Vlan10
 interface Ethernet1/1
   no switchport
   ip address 10.1.1.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/2
   no switchport
   ip address 10.1.3.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/3
   no switchport
   ip address 10.1.5.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
-router bgp 65001
+interface Ethernet1/4
+  switchport access vlan 10
+
+interface Ethernet1/5
+  switchport access vlan 10
+
+router ospf 1
   router-id 10.10.10.10
-  timers bgp 10 30
+  maximum-paths 3
+router bgp 65000
+  router-id 10.10.10.10
+  timers bgp 5 15
   address-family ipv4 unicast
     network 172.20.10.0/24
-    maximum-paths 3
-  neighbor 10.1.1.0
+    maximum-paths ibgp 3
+  neighbor 1.1.1.1
     remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.3.0
+  neighbor 2.2.2.2
     remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.5.0
+  neighbor 3.3.3.3
     remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
 ```
 </details>
@@ -226,33 +287,53 @@ interface Vlan20
 interface Ethernet1/1
   no switchport
   ip address 10.1.2.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/2
   no switchport
   ip address 10.1.4.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
 
 interface Ethernet1/3
   no switchport
   ip address 10.1.6.1/31
+  ip ospf network point-to-point
+  ip router ospf 1 area 0.0.0.0
   no shutdown
+
+interface Ethernet1/4
+  switchport access vlan 20
+
+interface Ethernet1/5
+  switchport access vlan 20
+
 !
-router bgp 65002
+router ospf 1
   router-id 20.20.20.20
-  timers bgp 10 30
+  maximum-paths 3
+router bgp 65000
+  router-id 20.20.20.20
+  timers bgp 5 15
   address-family ipv4 unicast
     network 172.20.20.0/24
-    maximum-paths 3
-  neighbor 10.1.2.0
+    maximum-paths ibgp 3
+  neighbor 1.1.1.1
     remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.4.0
+  neighbor 2.2.2.2
     remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
-  neighbor 10.1.6.0
+  neighbor 3.3.3.3
     remote-as 65000
+    update-source loopback0
     address-family ipv4 unicast
+
 ```
 </details>
 
