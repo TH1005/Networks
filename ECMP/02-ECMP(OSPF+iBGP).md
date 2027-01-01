@@ -22,15 +22,15 @@ ECMP는 특정 목적지로 가는 경로가 다수일 때, **경로 비용이 �
 
 #### 3. OSPF, iBGP 경로 비교
 * 3개의 `Spine`으로부터 전달받은 상대 Leaf의 서비스 프리픽스 사본 3개는 경로 속성과 **next-hop(상대 Leaf의 Loopback0 IP)**이 동일하므로, Tie-Breaker를 거쳐 best path 1개만 선출한다. (나머지 2개 사본은 RR 장애 대비용으로 BGP 테이블에 유지)
-* 트래픽을 분산할 물리 경로의 비용은 iBGP가 아니라 OSPF에서 비교한다. 완성된 LSDB를 기반으로 상대 Leaf의 Loopback0(/32)까지 가는 3개 `Spine` 경유 경로 비용을 계산한다.
-* 3개 Spine을 거치는 경로의 OSPF 누적 비용이 모두 동일하므로, 3개의 경로가 ECMP 후보가 된다.
+* 트래픽을 분산할 물리 경로의 비용은 iBGP가 아니라 OSPF에서 비교한다. 완성된 LSDB를 기반으로 상대 `Leaf`의 Loopback0까지 가는 3개 `Spine` 경유 경로 비용을 계산한다.
+* 3개 `Spine`을 거치는 경로의 OSPF 누적 비용이 모두 동일하므로, 3개의 경로가 ECMP 후보가 된다.
 
 #### 4. maximum-paths 확인
 * OSPF 설정의 maximum-paths N 값을 확인해 결정한다.
 * 설정된 maximum-paths N 값 이내에서 동일 비용 경로를 그룹으로 묶는다 (3이면 최대 3개 경로까지).
 
 #### 5. RIB, FIB 등록 (재귀 조회)
-* 상대 Leaf의 서비스 프리픽스는 iBGP **best path**를 통해 논리적 next-hop(상대 Leaf의 Loopback0 IP) 단일 경로로 RIB에 등록된다. 동시에 해당 Loopback0(/32) 목적지는 4번에서 선정된 OSPF 3개 `Spine` 물리 경로가 동시 등록된다.
+* 상대 Leaf의 서비스 프리픽스는 iBGP **best path**를 통해 논리적 next-hop(상대 Leaf의 Loopback0 IP) 단일 경로로 RIB에 등록된다. 동시에 해당 Loopback0 목적지는 4번에서 선정된 OSPF 3개 `Spine` 물리 경로가 동시 등록된다.
 * 패킷을 내보낼 때 물리 출구를 선택하기 위해서, 서비스 프리픽스의 **next-hop**인 상대 Leaf의 Loopback0 IP를  RIB에서 조회하여 직결된 물리 인터페이스와 next-hop 3개를 확인한다.
 * 재귀 조회 결과가 반영되어, 실제 패킷 처리를 담당하는 FIB 구성단계에서 서비스 프리픽스의 출구로 3개 `Spine` 물리 **next-hop**이 ECMP 그룹으로 함께 등록된다.
 
@@ -42,7 +42,7 @@ ECMP는 특정 목적지로 가는 경로가 다수일 때, **경로 비용이 �
 * 특정 경로에 장애가 발생한다면, 해당 **next-hop**만 기존 RIB에서 경로 삭제 후 FIB도 갱신이 이루어진다.
 * 장애로 인해 이웃과 통신이 끊겼더라도 중간 장비의 장애나 상대 장비의 문제 등으로 로컬 인터페이스가 up 상태로 유지되는 경우, **OSPF Dead Interval(기본 40초, Hello 10초)** 만료까지 대기 했다가 다시 최단거리를 계산하고 RIB, FIB를 갱신 후 나머지 정상 경로로 트래픽을 포워딩한다.
 * 케이블이나 포트의 문제로 링크가 다운되었을 때는 eBGP의 링크 다운 케이스와 유사하게 **OSPF Dead Interval** 없이 바로 최단거리 계산 후 다른 경로로 이어서 포워딩을 시작한다.
-* 직결된 물리 링크가 끊겨도 iBGP 세션은 해당 loopback 과 통신할 수 있는 우회 경로가 있다면 세션은 유지된다.
+* 직결된 물리 링크가 끊겨도 iBGP 세션은 해당 Loopback 과 통신할 수 있는 우회 경로가 있다면 세션은 유지된다.
 
 <br>
 
@@ -638,6 +638,40 @@ while true; do seq 1 5 | xargs -I {} -P 5 bash -c 'echo "[$(date +%H:%M:%S)] [{}
 ```
 매 턴마다 서로 다른 출발지 포트(Source Port)를 가진 **TCP 80** curl 프로세스 5개를 동시에 띄워서 웹 서버에 요청한다. 이 세션이 끝난 후 1초 대기했다가 다음 턴에 새로운 프로세스 5개를 생성하여 요청한다.
 
+#### 실행 후 트래픽 처리
+```
+Leaf_1# show interface ethernet 1/1-3 counters brief 
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        11         0        37           30      
+                  0        24         0        52           300     
+Eth1/2            0        0          0        0            30      
+                  0        0          0        0            300     
+Eth1/3            0        12         0        0            30      
+                  0        23         0        0            300  
+
+Leaf_2# show interface ethernet 1/1-3 counters brief 
+
+-------------------------------------------------------------------------------
+Interface         Input Rate (avg)    Output Rate (avg)   
+                  ------------------  ------------------  
+                  Rate     Total      Rate     Total        Rate averaging
+                  MB/s     Frames     MB/s     Frames       interval (seconds)
+-------------------------------------------------------------------------------
+Eth1/1            0        67         0        23           30      
+                  0        4          0        26           300     
+Eth1/2            0        0          0        0            30      
+                  0        0          0        0            300     
+Eth1/3            0        0          0        34           30      
+                  0        0          0        25           300    
+```
+
+`Leaf_1`에서 각 `Spine`과 연결된 인터페이스의 송신 패킷을 확인해 보면, 클라이언트 대역(172.20.10.0/24)에서 발생한 서로 다른 TCP 요청들이 모두 `eth1/1`으로 전송되고 있음을 확인할 수 있다. 이는 출발지 클라이언트와 목적지 서버가 서로 다르더라도 각 세션의 **TCP 5-tuple 해시값**이 3개 ECMP 경로 버킷으로 매핑되는 과정에서 동일한 출구 인터페이스로 선택되었기 때문이다. 
 
 
 
